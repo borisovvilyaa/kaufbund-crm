@@ -32,7 +32,7 @@ This is the staged request from the BeatSync demo. The animation uses its demo d
 
 The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. For this request, one possible path is to find the customer and product, check live inventory and prepare a server-calculated order preview.
 
-![Animated excerpt from the Kaufbund BeatSync demo showing the stock check, price calculation, order confirmation and invoice](docs/screens/ai-tool-flow.gif)
+![Full Kaufbund BeatSync animation, from the Studio Alba stock check through order confirmation and invoice](docs/screens/ai-tool-flow.gif)
 
 `search_clients` and `search_products` resolve names to CRM records. `get_inventory` reads current stock. `prepare_draft_order` then checks the active business customer, product availability and business price, and calculates the order total on the server. It prepares a proposal; the rep must approve it before the CRM order is created. Stock is not reserved by the preview. After approval, the CRM can create the order and invoice shown in the demo.
 
