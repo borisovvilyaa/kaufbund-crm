@@ -1,0 +1,1043 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClientType {
+  RETAIL
+  BUSINESS
+}
+
+enum InventoryMovementType {
+  INBOUND
+  ADJUSTMENT
+  ORDER_DEDUCT
+  ORDER_RETURN
+}
+
+enum OrderStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum OfflinePaymentMethod {
+  CHECK
+  CASH
+  CARD
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model User {
+  aiNotes AiWorkspaceNote[]
+  aiDigests AiDigest[]
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  isActive     Boolean  @default(true)
+  roleId       String   @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  role                      Role                     @relation(fields: [roleId], references: [id])
+  userPermissions           UserPermission[]
+  createdClients            Client[]                 @relation("ClientCreatedBy")
+  createdProducts           Product[]                @relation("ProductCreatedBy")
+  updatedProducts           Product[]                @relation("ProductUpdatedBy")
+  inventoryMovements        InventoryMovement[]
+  createdOrders             Order[]                  @relation("OrderCreatedBy")
+  updatedOrders             Order[]                  @relation("OrderUpdatedBy")
+  appliedDiscounts          Order[]                  @relation("OrderDiscountBy")
+  auditLogs                 AuditLog[]
+  aiConversations           AiConversation[]
+  aiV2Conversations         AiV2Conversation[]
+  aiV2Runs                  AiV2Run[]
+  aiV2RequestedApprovals    AiV2Approval[]           @relation("AiV2ApprovalRequester")
+  aiV2DecidedApprovals      AiV2Approval[]           @relation("AiV2ApprovalDecider")
+  aiV2ToolsCreated          AiV2ToolDefinition[]     @relation("AiV2ToolCreator")
+  aiV2ProvidersUpdated      AiV2ProviderConfig[]     @relation("AiV2ProviderUpdater")
+  aiV2InstructionsCreated   AiV2InstructionVersion[] @relation("AiV2InstructionCreator")
+  aiV2InstructionsPublished AiV2InstructionVersion[] @relation("AiV2InstructionPublisher")
+  aiV2PoliciesCreated       AiV2PolicyVersion[]      @relation("AiV2PolicyCreator")
+  aiV2RetentionHoldsCreated AiV2RetentionHold[]      @relation("AiV2RetentionHoldCreator")
+  aiV2RetentionHoldsReleased AiV2RetentionHold[]     @relation("AiV2RetentionHoldReleaser")
+  aiV2BudgetPoliciesUpdated AiV2BudgetPolicy[]        @relation("AiV2BudgetPolicyUpdater")
+  aiV2ProviderModelsVerified AiV2ProviderModel[]       @relation("AiV2ProviderModelVerifier")
+  aiV2BudgetReservations    AiV2BudgetReservation[]
+
+  @@index([roleId])
+  @@index([isActive])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users           User[]
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+  aiV2ToolGrants  AiV2ToolRequiredPermission[]
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserPermission {
+  userId       String  @db.Uuid
+  permissionId String  @db.Uuid
+  granted      Boolean @default(true)
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+}
+
+model CustomerNote {
+  clientId String @id @db.Uuid
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  body String
+}
+
+model Client {
+  teamNote CustomerNote?
+  deliveryAddresses DeliveryAddress[]
+  rates ClientRate[]
+  id            String     @id @default(uuid()) @db.Uuid
+  type          ClientType
+  name          String
+  email         String?
+  phone         String?
+  companyName   String?
+  passwordHash  String?    @db.VarChar(255)
+  savedCart     Json?      @db.JsonB
+  taxId         String?
+  address       String?
+  streetAddress String?
+  unit          String?
+  city          String?
+  state         String?
+  zipCode       String?
+  notes         String?
+  isActive      Boolean    @default(true)
+  createdById   String     @db.Uuid
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  reviews ProductReview[]
+
+  createdBy User    @relation("ClientCreatedBy", fields: [createdById], references: [id])
+  orders    Order[]
+
+  @@index([type])
+  @@index([isActive])
+  @@index([name])
+  @@index([email])
+  @@index([createdAt])
+}
+
+model Category {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  slug           String   @unique
+  description    String?
+  parentId       String?  @db.Uuid
+  coverImageKey  String?
+  imageAlt       String?
+  sortOrder      Int      @default(0)
+  showInMenu     Boolean  @default(true)
+  showOnHome     Boolean  @default(false)
+  seoTitle       String?
+  seoDescription String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+model Brand {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([isActive])
+}
+
+model Product {
+  rates ClientRate[]
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  slug          String   @unique
+  description   String?
+  sku           String   @unique
+  barcode       String?
+  brandId       String?  @db.Uuid
+  categoryId    String?  @db.Uuid
+  retailPrice   Decimal  @db.Decimal(12, 2)
+  businessPrice Decimal  @db.Decimal(12, 2)
+  currency      String   @db.VarChar(3)
+  unit          String   @default("pcs")
+  weightGrams   Int?
+  isActive      Boolean  @default(true)
+  createdById   String   @db.Uuid
+  updatedById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  brand      Brand?              @relation(fields: [brandId], references: [id])
+  category   Category?           @relation(fields: [categoryId], references: [id])
+  createdBy  User                @relation("ProductCreatedBy", fields: [createdById], references: [id])
+  updatedBy  User                @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
+  inventory  Inventory?
+  movements  InventoryMovement[]
+  orderItems OrderItem[]
+  images     ProductImage[]
+  reviews    ProductReview[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([isActive])
+  @@index([name])
+  @@index([createdAt])
+  @@index([barcode])
+}
+
+model ProductReview {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  clientId  String   @db.Uuid
+  rating    Int
+  title     String?  @db.VarChar(120)
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, clientId])
+  @@index([productId, createdAt])
+}
+
+model ProductImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  productId  String   @db.Uuid
+  storageKey String
+  sortOrder  Int      @default(0)
+  isMain     Boolean  @default(false)
+  alt        String?
+  width      Int
+  height     Int
+  sizeBytes  Int
+  hash       String
+  createdAt  DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, hash])
+  @@index([productId, sortOrder])
+  @@index([productId, isMain])
+}
+
+model Inventory {
+  minimum Int?
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @unique @db.Uuid
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([quantity])
+}
+
+model InventoryMovement {
+  id             String                @id @default(uuid()) @db.Uuid
+  productId      String                @db.Uuid
+  type           InventoryMovementType
+  quantityChange Int
+  quantityBefore Int
+  quantityAfter  Int
+  reason         String
+  referenceType  String?
+  referenceId    String?               @db.Uuid
+  createdById    String                @db.Uuid
+  createdAt      DateTime              @default(now())
+
+  product   Product @relation(fields: [productId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([productId])
+  @@index([createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model Order {
+  id                      String                @id @default(uuid()) @db.Uuid
+  orderNumber             String                @unique
+  clientId                String                @db.Uuid
+  status                  OrderStatus           @default(DRAFT)
+  subtotal                Decimal               @db.Decimal(12, 2)
+  orderDiscountType       DiscountType?
+  orderDiscountValue      Decimal?              @db.Decimal(12, 2)
+  discountAmount          Decimal               @default(0) @db.Decimal(12, 2)
+  totalAmount             Decimal               @db.Decimal(12, 2)
+  currency                String                @db.VarChar(3)
+  notes                   String?
+  customerPoNumber        String?               @db.VarChar(100)
+  paymentTerms            String?               @db.VarChar(120)
+  requestedDeliveryDate   DateTime?             @db.Date
+  internalNotes           String?
+  discountReason          String?
+  discountAppliedById     String?               @db.Uuid
+  inventoryDeducted       Boolean               @default(false)
+  inventoryReturned       Boolean               @default(false)
+  createdById             String?               @db.Uuid
+  updatedById             String?               @db.Uuid
+  paymentMethod           OfflinePaymentMethod?
+  assistantIdempotencyKey String?               @unique
+  adminRequestFingerprint String? @db.VarChar(64)
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  client            Client      @relation(fields: [clientId], references: [id])
+  createdBy         User?       @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  updatedBy         User?       @relation("OrderUpdatedBy", fields: [updatedById], references: [id])
+  discountAppliedBy User?       @relation("OrderDiscountBy", fields: [discountAppliedById], references: [id])
+  items             OrderItem[]
+
+  @@index([clientId])
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             String        @id @default(uuid()) @db.Uuid
+  orderId        String        @db.Uuid
+  productId      String?       @db.Uuid
+  productName    String
+  sku            String
+  weightGrams    Int?
+  quantity       Int
+  unitPrice      Decimal       @db.Decimal(12, 2)
+  discountType   DiscountType?
+  discountValue  Decimal?      @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @db.Decimal(12, 2)
+  lineTotal      Decimal       @db.Decimal(12, 2)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([action])
+}
+
+model SystemSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AiConversation {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @db.Uuid
+  userId         String   @db.Uuid
+  state          Json
+  updatedAt      DateTime @updatedAt
+  expiresAt      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, conversationId])
+  @@index([expiresAt])
+}
+
+model AiV2Conversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerUserId   String    @db.Uuid
+  title         String    @db.VarChar(160)
+  status        String    @default("ACTIVE") @db.VarChar(24)
+  version       Int       @default(0)
+  activeRunId   String?   @unique @db.Uuid
+  lastMessageAt DateTime  @default(now())
+  expiresAt     DateTime?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  owner      User                     @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  messages   AiV2Message[]
+  context    AiV2ConversationContext?
+  resultSets AiV2ResultSet[]
+  references AiV2EntityReference[]
+  runs       AiV2Run[]                @relation("AiV2ConversationRuns")
+  activeRun  AiV2Run?                 @relation("AiV2ActiveRun", fields: [activeRunId], references: [id], onDelete: SetNull)
+  retentionHolds AiV2RetentionHold[]
+  workingObjects AiV2WorkingObject[]
+  sdkSession AiV2SdkSession?
+
+  @@index([ownerUserId, lastMessageAt(sort: Desc)])
+  @@index([expiresAt])
+  @@index([ownerUserId, deletedAt, lastMessageAt(sort: Desc)])
+  @@index([deletedAt, lastMessageAt])
+}
+
+model AiV2Message {
+  id                    String   @id @default(uuid()) @db.Uuid
+  conversationId        String   @db.Uuid
+  runId                 String?  @db.Uuid
+  clientMessageId       String?  @db.Uuid
+  normalizedRequestHash String?  @db.VarChar(64)
+  sequence              Int
+  role                  String   @db.VarChar(24)
+  content               Json
+  status                String   @default("COMPLETED") @db.VarChar(24)
+  createdAt             DateTime @default(now())
+
+  conversation AiV2Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run          AiV2Run?         @relation("AiV2RunMessages", fields: [runId], references: [id], onDelete: Cascade)
+  triggeredRun AiV2Run?         @relation("AiV2RunTriggerMessage")
+
+  @@unique([conversationId, clientMessageId])
+  @@unique([conversationId, sequence])
+  @@index([conversationId, sequence])
+  @@index([createdAt])
+}
+
+model AiV2ConversationContext {
+  conversationId           String    @id @db.Uuid
+  version                  Int       @default(0)
+  summary                  String?   @db.Text
+  activeResultSetIds       Json      @default("[]")
+  activeEntityReferenceIds Json      @default("[]")
+  datasetContinuations     Json      @default("[]")
+  updatedAt                DateTime  @updatedAt
+  expiresAt                DateTime?
+
+  conversation AiV2Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model AiV2ResultSet {
+  id                String    @id @default(uuid()) @db.Uuid
+  conversationId    String    @db.Uuid
+  runId             String    @db.Uuid
+  sourceExecutionId String?   @unique @db.Uuid
+  querySummary      String    @db.VarChar(500)
+  entityType        String    @db.VarChar(40)
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime?
+
+  conversation    AiV2Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run             AiV2Run             @relation(fields: [runId], references: [id], onDelete: Cascade)
+  sourceExecution AiV2ToolExecution?  @relation(fields: [sourceExecutionId], references: [id], onDelete: SetNull)
+  items           AiV2ResultSetItem[]
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@index([runId])
+}
+
+model AiV2ResultSetItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  resultSetId  String   @db.Uuid
+  position     Int
+  entityType   String   @db.VarChar(40)
+  entityId     String   @db.Uuid
+  safeSnapshot Json
+  createdAt    DateTime @default(now())
+
+  resultSet  AiV2ResultSet         @relation(fields: [resultSetId], references: [id], onDelete: Cascade)
+  references AiV2EntityReference[]
+
+  @@unique([resultSetId, position])
+  @@unique([resultSetId, entityType, entityId])
+}
+
+model AiV2EntityReference {
+  id              String    @id @default(uuid()) @db.Uuid
+  conversationId  String    @db.Uuid
+  resultSetItemId String?   @db.Uuid
+  entityType      String    @db.VarChar(40)
+  entityId        String    @db.Uuid
+  referenceKey    String    @db.VarChar(80)
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime?
+
+  conversation  AiV2Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  resultSetItem AiV2ResultSetItem? @relation(fields: [resultSetItemId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, entityType, referenceKey])
+  @@index([expiresAt])
+}
+
+model AiV2Run {
+  id                 String    @id @default(uuid()) @db.Uuid
+  conversationId     String    @db.Uuid
+  actorUserId        String    @db.Uuid
+  triggerMessageId   String    @unique @db.Uuid
+  status             String    @default("QUEUED") @db.VarChar(32)
+  version            Int       @default(0)
+  nextEventSequence  Int       @default(1)
+  providerAlias      String?   @db.VarChar(100)
+  modelAlias         String?   @db.VarChar(100)
+  instructionVersion Int?
+  correlationId      String    @unique @db.Uuid
+  historyPermissions Json?
+  usage              Json?
+  idempotencyKey     String    @db.VarChar(160)
+  createdAt          DateTime  @default(now())
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  errorCode          String?   @db.VarChar(80)
+
+  conversation   AiV2Conversation    @relation("AiV2ConversationRuns", fields: [conversationId], references: [id], onDelete: Cascade)
+  activeFor      AiV2Conversation?   @relation("AiV2ActiveRun")
+  actor          User                @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  triggerMessage AiV2Message         @relation("AiV2RunTriggerMessage", fields: [triggerMessageId], references: [id], onDelete: Cascade)
+  messages       AiV2Message[]       @relation("AiV2RunMessages")
+  events         AiV2RunEvent[]
+  task           AiV2Task?
+  resultSets     AiV2ResultSet[]
+  toolExecutions AiV2ToolExecution[]
+  approvals      AiV2Approval[]
+  budgetReservation AiV2BudgetReservation?
+  sdkCheckpoints AiV2SdkSession[]
+
+  @@unique([actorUserId, idempotencyKey])
+  @@index([conversationId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AiV2RunEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  runId       String   @db.Uuid
+  sequence    Int
+  eventType   String   @db.VarChar(48)
+  safePayload Json
+  contentRedacted Boolean @default(false)
+  createdAt   DateTime @default(now())
+
+  run AiV2Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, sequence])
+  @@index([createdAt])
+  @@index([contentRedacted, createdAt])
+}
+
+model AiV2Task {
+  id                String    @id @default(uuid()) @db.Uuid
+  runId             String    @unique @db.Uuid
+  status            String    @default("QUEUED") @db.VarChar(32)
+  currentStage      String    @default("UNDERSTAND") @db.VarChar(32)
+  attempt           Int       @default(0)
+  availableAt       DateTime  @default(now())
+  leaseOwner        String?   @db.VarChar(120)
+  leaseUntil        DateTime?
+  heartbeatAt       DateTime?
+  version           Int       @default(0)
+  cancelRequestedAt DateTime?
+  createdAt         DateTime  @default(now())
+  finishedAt        DateTime?
+  expiresAt         DateTime?
+
+  run   AiV2Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  steps AiV2TaskStep[]
+
+  @@index([status, availableAt])
+  @@index([status, leaseUntil])
+}
+
+model AiV2TaskStep {
+  id                 String    @id @default(uuid()) @db.Uuid
+  taskId             String    @db.Uuid
+  sequence           Int
+  stepKey            String    @db.VarChar(120)
+  plannedToolId      String?   @db.Uuid
+  plannedToolVersion Int?
+  dependsOn          Json      @default("[]")
+  status             String    @default("PENDING") @db.VarChar(32)
+  attempt            Int       @default(0)
+  idempotencyKey     String    @db.VarChar(180)
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  task                      AiV2Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  executions                AiV2ToolExecution[]
+  aiV2ToolDefinition        AiV2ToolDefinition? @relation(fields: [aiV2ToolDefinitionId, aiV2ToolDefinitionVersion], references: [id, version])
+  aiV2ToolDefinitionId      String?             @db.Uuid
+  aiV2ToolDefinitionVersion Int?
+
+  @@unique([taskId, stepKey])
+  @@unique([taskId, sequence])
+  @@unique([taskId, idempotencyKey])
+  @@index([taskId, status])
+}
+
+model AiV2ToolDefinition {
+  id           String   @default(uuid()) @db.Uuid
+  version      Int
+  name         String   @db.VarChar(100)
+  inputSchema  Json
+  outputSchema Json
+  risk         String   @db.VarChar(24)
+  outputFields Json
+  handlerKey   String   @db.VarChar(100)
+  enabled      Boolean  @default(false)
+  createdById  String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  creator      User?                        @relation("AiV2ToolCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  permissions  AiV2ToolRequiredPermission[]
+  plannedSteps AiV2TaskStep[]
+  executions   AiV2ToolExecution[]
+
+  @@id([id, version])
+  @@unique([name, version])
+  @@index([enabled, name])
+}
+
+model AiV2ToolRequiredPermission {
+  toolId       String @db.Uuid
+  toolVersion  Int
+  permissionId String @db.Uuid
+
+  tool       AiV2ToolDefinition @relation(fields: [toolId, toolVersion], references: [id, version], onDelete: Cascade)
+  permission Permission         @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([toolId, toolVersion, permissionId])
+  @@index([permissionId])
+}
+
+model AiV2ToolExecution {
+  id             String    @id @default(uuid()) @db.Uuid
+  runId          String    @db.Uuid
+  taskStepId     String?   @db.Uuid
+  toolId         String    @db.Uuid
+  toolVersion    Int
+  status         String    @default("PENDING") @db.VarChar(32)
+  inputSafe      Json
+  outputSafe     Json?
+  contentRedacted Boolean   @default(false)
+  errorCode      String?   @db.VarChar(80)
+  durationMs     Int?
+  idempotencyKey String    @db.VarChar(180)
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  run       AiV2Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
+  taskStep  AiV2TaskStep?      @relation(fields: [taskStepId], references: [id], onDelete: SetNull)
+  tool      AiV2ToolDefinition @relation(fields: [toolId, toolVersion], references: [id, version], onDelete: Restrict)
+  approval  AiV2Approval?
+  resultSet AiV2ResultSet?
+
+  @@unique([runId, idempotencyKey])
+  @@index([runId, createdAt])
+  @@index([toolId, status, createdAt])
+  @@index([taskStepId])
+  @@index([contentRedacted, createdAt])
+}
+
+model AiV2Approval {
+  reversePatch Json?
+  revertedAt DateTime?
+  id                String    @id @default(uuid()) @db.Uuid
+  runId             String    @db.Uuid
+  toolExecutionId   String    @unique @db.Uuid
+  requestedByUserId String    @db.Uuid
+  decidedByUserId   String?   @db.Uuid
+  status            String    @default("PENDING") @db.VarChar(24)
+  payloadHash       String    @db.VarChar(64)
+  payloadSnapshot   Json
+  version           Int       @default(0)
+  expiresAt         DateTime?
+  decidedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  run         AiV2Run           @relation(fields: [runId], references: [id], onDelete: Cascade)
+  execution   AiV2ToolExecution @relation(fields: [toolExecutionId], references: [id], onDelete: Cascade)
+  requestedBy User              @relation("AiV2ApprovalRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  decidedBy   User?             @relation("AiV2ApprovalDecider", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([requestedByUserId, status])
+}
+
+model AiV2ProviderConfig {
+  id            String   @id @default(uuid()) @db.Uuid
+  providerType  String   @db.VarChar(60)
+  modelAlias    String   @db.VarChar(100)
+  credentialRef String?  @db.VarChar(255)
+  endpointRef   String?  @db.VarChar(255)
+  limits        Json
+  enabled       Boolean  @default(false)
+  version       Int      @default(1)
+  updatedById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  updatedBy User @relation("AiV2ProviderUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([providerType, modelAlias, version])
+  @@index([enabled, providerType])
+}
+
+model AiV2InstructionVersion {
+  id            String    @id @default(uuid()) @db.Uuid
+  version       Int       @unique
+  content       String    @db.Text
+  status        String    @default("DRAFT") @db.VarChar(24)
+  createdById   String    @db.Uuid
+  publishedById String?   @db.Uuid
+  createdAt     DateTime  @default(now())
+  publishedAt   DateTime?
+
+  createdBy   User  @relation("AiV2InstructionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  publishedBy User? @relation("AiV2InstructionPublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+}
+
+model AiV2PolicyVersion {
+  id          String    @id @default(uuid()) @db.Uuid
+  version     Int       @unique
+  config      Json
+  status      String    @default("DRAFT") @db.VarChar(24)
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now())
+  activeAt    DateTime?
+  retiredAt   DateTime?
+
+  createdBy User @relation("AiV2PolicyCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status, activeAt])
+}
+
+model AiV2EvaluationCase {
+  id        String   @id @default(uuid()) @db.Uuid
+  suite     String   @db.VarChar(100)
+  version   Int
+  input     Json
+  expected  Json
+  synthetic Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  results AiV2EvaluationResult[]
+
+  @@unique([suite, version])
+}
+
+model AiV2EvaluationRun {
+  id                 String    @id @default(uuid()) @db.Uuid
+  suite              String    @db.VarChar(100)
+  providerAlias      String?   @db.VarChar(100)
+  modelAlias         String?   @db.VarChar(100)
+  instructionVersion Int?
+  status             String    @default("QUEUED") @db.VarChar(32)
+  createdAt          DateTime  @default(now())
+  finishedAt         DateTime?
+
+  results AiV2EvaluationResult[]
+
+  @@index([suite, createdAt])
+  @@index([status, createdAt])
+}
+
+model AiV2EvaluationResult {
+  id               String   @id @default(uuid()) @db.Uuid
+  evaluationCaseId String   @db.Uuid
+  evaluationRunId  String   @db.Uuid
+  actual           Json?
+  metrics          Json?
+  status           String   @default("PENDING") @db.VarChar(24)
+  createdAt        DateTime @default(now())
+
+  evaluationCase AiV2EvaluationCase @relation(fields: [evaluationCaseId], references: [id], onDelete: Cascade)
+  evaluationRun  AiV2EvaluationRun  @relation(fields: [evaluationRunId], references: [id], onDelete: Cascade)
+
+  @@unique([evaluationCaseId, evaluationRunId])
+  @@index([evaluationRunId, status])
+}
+
+model AiV2RetentionHold {
+  id               String    @id @default(uuid()) @db.Uuid
+  conversationId   String    @db.Uuid
+  reasonCode       String    @db.VarChar(40)
+  isActive         Boolean   @default(true)
+  expiresAt        DateTime?
+  createdByUserId  String?   @db.Uuid
+  releasedByUserId String?   @db.Uuid
+  createdAt        DateTime  @default(now())
+  releasedAt       DateTime?
+
+  conversation AiV2Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdBy   User?             @relation("AiV2RetentionHoldCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  releasedBy  User?             @relation("AiV2RetentionHoldReleaser", fields: [releasedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, isActive])
+  @@index([isActive, expiresAt])
+}
+
+model AiV2RetentionEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  action    String   @db.VarChar(48)
+  counts    Json
+  dryRun    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([createdAt])
+  @@index([expiresAt])
+}
+
+enum AiFinancialControlMode {
+  MANAGED
+  PROVIDER_ONLY
+}
+
+model AiV2BudgetPolicy {
+  financialMode           AiFinancialControlMode @default(MANAGED)
+  id                      String   @id @default("global") @db.VarChar(32)
+  enabled                 Boolean  @default(false)
+  selectedModel           String?  @db.VarChar(100)
+  globalTotalLimitUsd     Decimal  @default(5) @db.Decimal(14, 6)
+  priorSpentUsd           Decimal? @db.Decimal(14, 6)
+  globalDailyLimitUsd     Decimal? @db.Decimal(14, 6)
+  globalMonthlyLimitUsd   Decimal? @db.Decimal(14, 6)
+  perRunLimitUsd          Decimal? @db.Decimal(14, 6)
+  perUserDailyLimitUsd    Decimal? @db.Decimal(14, 6)
+  maxInputTokens          Int      @default(12000)
+  maxOutputTokens         Int      @default(900)
+  parallelReads           Int      @default(2)
+  maxToolCalls            Int      @default(5)
+  updatedById             String   @db.Uuid
+  updatedAt               DateTime @updatedAt
+
+  updatedBy User @relation("AiV2BudgetPolicyUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  model     AiV2ProviderModel? @relation(fields: [selectedModel], references: [modelAlias], onDelete: Restrict)
+}
+
+model AiV2ProviderModel {
+  id                     String   @id @default(uuid()) @db.Uuid
+  modelAlias             String   @unique @db.VarChar(100)
+  inputCostPerMillionUsd Decimal  @db.Decimal(14, 6)
+  outputCostPerMillionUsd Decimal @db.Decimal(14, 6)
+  pricingVerifiedAt      DateTime
+  pricingVerifiedById    String   @db.Uuid
+  enabled                Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  pricingVerifiedBy User @relation("AiV2ProviderModelVerifier", fields: [pricingVerifiedById], references: [id], onDelete: Restrict)
+  policies AiV2BudgetPolicy[]
+
+  @@index([enabled, modelAlias])
+}
+
+model AiV2BudgetWindow {
+  id          String   @id @db.VarChar(160)
+  scope       String   @db.VarChar(16)
+  period      String   @db.VarChar(8)
+  startsAt    DateTime @db.Timestamptz(3)
+  limitUsd    Decimal  @db.Decimal(14, 6)
+  reservedUsd Decimal  @default(0) @db.Decimal(14, 6)
+  spentUsd    Decimal  @default(0) @db.Decimal(14, 6)
+  updatedAt   DateTime @updatedAt
+
+  @@index([scope, period, startsAt])
+}
+
+model AiV2BudgetReservation {
+  financialMode   AiFinancialControlMode @default(MANAGED)
+  id              String   @id @default(uuid()) @db.Uuid
+  runId           String?  @unique @db.Uuid
+  actorUserId     String   @db.Uuid
+  modelAlias      String   @db.VarChar(100)
+  dailyWindowId   String   @db.VarChar(160)
+  monthlyWindowId String   @db.VarChar(160)
+  userWindowId    String?  @db.VarChar(160)
+  limitUsd        Decimal  @db.Decimal(14, 6)
+  reservedUsd     Decimal  @db.Decimal(14, 6)
+  actualUsd       Decimal  @default(0) @db.Decimal(14, 6)
+  inputCostPerMillionUsd Decimal @db.Decimal(14, 6)
+  outputCostPerMillionUsd Decimal @db.Decimal(14, 6)
+  maxInputTokens         Int
+  maxOutputTokens        Int
+  maxToolCalls           Int
+  modelCalls             Int      @default(0)
+  status          String   @default("RESERVED") @db.VarChar(20)
+  inputTokens     BigInt   @default(0)
+  outputTokens    BigInt   @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  settledAt       DateTime?
+
+  run     AiV2Run? @relation(fields: [runId], references: [id], onDelete: SetNull)
+  actor   User    @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  charges AiV2BudgetCharge[]
+
+  @@index([actorUserId, createdAt])
+  @@index([status, updatedAt])
+}
+
+model AiV2BudgetCharge {
+  id            String   @id @default(uuid()) @db.Uuid
+  reservationId String   @db.Uuid
+  responseId    String   @unique @db.VarChar(100)
+  amountUsd     Decimal  @db.Decimal(14, 6)
+  inputTokens   BigInt
+  outputTokens  BigInt
+  providerUsage Json?
+  createdAt     DateTime @default(now())
+
+  reservation AiV2BudgetReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@index([reservationId, createdAt])
+}
+
+model AiV2WorkingObject {
+  conversationId  String   @db.Uuid
+  key             String   @db.VarChar(64)
+  version         Int
+  value           Json
+  history         Json   @default("[]")
+  permissions     Json
+  lastExecutionId String   @db.Uuid
+  expiresAt       DateTime
+  updatedAt       DateTime @updatedAt
+  conversation    AiV2Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, key])
+  @@index([expiresAt])
+}
+
+model AiDatasetRevision {
+  tableName String
+  writerPid Int
+  revision  BigInt @default(0)
+
+  @@id([tableName, writerPid])
+}
+
+
+model AiV2SdkSession {
+  conversationId  String @id @db.Uuid
+  scope           String @db.VarChar(64)
+  items           Json @default("[]")
+  checkpoint      Json?
+  checkpointRunId String? @db.Uuid
+  expiresAt       DateTime
+  updatedAt       DateTime @updatedAt
+  conversation    AiV2Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  checkpointRun   AiV2Run? @relation(fields: [checkpointRunId], references: [id], onDelete: SetNull)
+
+  @@index([checkpointRunId])
+  @@index([expiresAt])
+}
+
+model DeliveryAddress {
+  id String @id @default(uuid()) @db.Uuid
+  clientId String @db.Uuid
+  address String
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  @@unique([clientId,address])
+}
+model ClientRate {
+  clientId String @db.Uuid
+  productId String @db.Uuid
+  amount Decimal @db.Decimal(12,2)
+  percent Boolean @default(false)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  @@id([clientId,productId])
+}
+
+model AiWorkspaceNote {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields:[ownerId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+  shared Boolean @default(false)
+  body String @db.VarChar(500)
+  updatedAt DateTime @updatedAt
+  @@index([ownerId])
+}
+
+model AiDigest {
+  minute Int @default(0)
+  threshold Int @default(0)
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields:[ownerId], references:[id], onDelete:Cascade, onUpdate:NoAction)
+  kind String
+  hour Int
+  weekday Int?
+  enabled Boolean @default(true)
+  nextAt DateTime
+  lastAt DateTime?
+  history Json @default("[]")
+  @@unique([ownerId,kind])
+  @@index([enabled,nextAt])
+}

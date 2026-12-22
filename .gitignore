@@ -1,0 +1,12 @@
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+dist/
+.nuxt/
+.output/
+.data/
+*.log
+coverage/
+.DS_Store
+.local/

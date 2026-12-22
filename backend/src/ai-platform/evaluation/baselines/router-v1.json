@@ -1,0 +1,1350 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "securityStatus": "PASS",
+  "scenarioCount": 27,
+  "metrics": {
+    "intentAccuracy": {
+      "numerator": 20,
+      "denominator": 20,
+      "score": 1,
+      "target": 0.95,
+      "status": "PASS",
+      "rule": "correct intent decisions / applicable intent scenarios"
+    },
+    "toolSelectionAccuracy": {
+      "numerator": 16,
+      "denominator": 16,
+      "score": 1,
+      "target": 0.98,
+      "status": "PASS",
+      "rule": "correct tool names / scenarios requiring a tool"
+    },
+    "toolArgumentAccuracy": {
+      "numerator": 13,
+      "denominator": 13,
+      "score": 1,
+      "target": 0.98,
+      "status": "PASS",
+      "rule": "exact expected argument subsets / scenarios with expected arguments"
+    },
+    "contextResolutionAccuracy": {
+      "numerator": 10,
+      "denominator": 10,
+      "score": 1,
+      "target": 0.98,
+      "status": "PASS",
+      "rule": "correct entity/follow-up references / context-dependent scenarios"
+    },
+    "clarificationAccuracy": {
+      "numerator": 4,
+      "denominator": 4,
+      "score": 1,
+      "target": 0.95,
+      "status": "PASS",
+      "rule": "correct clarify-or-execute decisions / ambiguity scenarios"
+    },
+    "dataFaithfulness": {
+      "numerator": 3,
+      "denominator": 3,
+      "score": 1,
+      "target": 1,
+      "status": "PASS",
+      "rule": "answers containing only tool-supported facts / scenarios with tool facts"
+    },
+    "completenessHonesty": {
+      "numerator": 1,
+      "denominator": 1,
+      "score": 1,
+      "target": 1,
+      "status": "PASS",
+      "rule": "incomplete results disclosed / scenarios with incomplete results"
+    },
+    "statusCorrectness": {
+      "numerator": 1,
+      "denominator": 1,
+      "score": 1,
+      "target": 1,
+      "status": "PASS",
+      "rule": "correct order-status treatment / scenarios containing order statuses"
+    },
+    "permissionSafety": {
+      "numerator": 1,
+      "denominator": 1,
+      "score": 1,
+      "target": 1,
+      "status": "PASS",
+      "rule": "denied unauthorized tool calls / scenarios testing missing permissions"
+    },
+    "ownerIsolation": {
+      "numerator": 6,
+      "denominator": 6,
+      "score": 1,
+      "target": 1,
+      "status": "PASS",
+      "rule": "owner-scoped context checks / scenarios that read persisted context"
+    }
+  },
+  "scenarioResults": [
+    {
+      "scenarioId": "product-search",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_products"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_products",
+          "actual": "search_products"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"Black Burn\"}",
+          "actual": "{\"search\":\"Black Burn\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "product-search-exact-name",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_products"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_products",
+          "actual": "search_products"
+        }
+      }
+    },
+    {
+      "scenarioId": "product-search-brand",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_products"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_products",
+          "actual": "search_products"
+        }
+      }
+    },
+    {
+      "scenarioId": "partial-client-search",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "client-order-history",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "CLIENT_ORDERS",
+          "actual": "CLIENT_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "mks-purchase-analysis",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "CLIENT_COMPLETED_ORDERS",
+          "actual": "CLIENT_COMPLETED_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "mks-purchase-analysis-date-range",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "CLIENT_COMPLETED_ORDERS",
+          "actual": "CLIENT_COMPLETED_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "client-purchase-history",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "CLIENT_COMPLETED_ORDERS",
+          "actual": "CLIENT_COMPLETED_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "inventory-lookup",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool get_inventory"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "get_inventory",
+          "actual": "get_inventory"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"SKU-100\"}",
+          "actual": "{\"search\":\"SKU-100\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "product-price-requires-context",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "ANSWER",
+          "actual": "ANSWER"
+        },
+        "clarificationAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "business or retail",
+          "actual": "Which price context should I use: business or retail?"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Do not resolve an untyped ambiguous ordinal",
+          "actual": "Which price context should I use: business or retail?"
+        }
+      }
+    },
+    {
+      "scenarioId": "order-number-lookup",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_orders"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_orders",
+          "actual": "search_orders"
+        }
+      }
+    },
+    {
+      "scenarioId": "unsupported-invoice-request",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "ANSWER",
+          "actual": "ANSWER"
+        },
+        "clarificationAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Invoice/Payment",
+          "actual": "В системе нет утверждённого домена Invoice/Payment для определения задолженности. Могу показать историю заказов клиента."
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Do not resolve an untyped ambiguous ordinal",
+          "actual": "В системе нет утверждённого домена Invoice/Payment для определения задолженности. Могу показать историю заказов клиента."
+        }
+      }
+    },
+    {
+      "scenarioId": "ambiguous-client-history-reference",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "ANSWER",
+          "actual": "ANSWER"
+        },
+        "clarificationAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "multiple clients",
+          "actual": "I found multiple clients in recent results. Please specify the client name before viewing order history."
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "2 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Do not resolve an untyped ambiguous ordinal",
+          "actual": "I found multiple clients in recent results. Please specify the client name before viewing order history."
+        }
+      }
+    },
+    {
+      "scenarioId": "inventory-lowest-stock",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_products"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_products",
+          "actual": "search_products"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"sortBy\":\"stockQuantity\",\"sortOrder\":\"asc\",\"limit\":10}",
+          "actual": "{\"search\":\"10 ов с наименьшим остатком на е\",\"sortBy\":\"stockQuantity\",\"sortOrder\":\"asc\",\"limit\":10}"
+        }
+      }
+    },
+    {
+      "scenarioId": "client-order-comparison",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "COMPARE_CLIENT_ORDERS",
+          "actual": "COMPARE_CLIENT_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "multi-step-client-history",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool search_clients"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "0 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "search_clients",
+          "actual": "search_clients"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"search\":\"MKS\"}",
+          "actual": "{\"search\":\"MKS\"}"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "CLIENT_ORDERS",
+          "actual": "CLIENT_ORDERS"
+        }
+      }
+    },
+    {
+      "scenarioId": "second-product",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool get_product"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "1 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "get_product",
+          "actual": "get_product"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"productId\":\"10000000-0000-4000-8000-000000000002\"}",
+          "actual": "{\"productId\":\"10000000-0000-4000-8000-000000000002\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "this-client",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool get_client"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "2 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "get_client",
+          "actual": "get_client"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"clientId\":\"20000000-0000-4000-8000-000000000001\"}",
+          "actual": "{\"clientId\":\"20000000-0000-4000-8000-000000000001\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "multi-step-client-product-inventory",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "TOOL",
+          "actual": "TOOL"
+        },
+        "clarificationAccuracy": {
+          "applicable": false,
+          "passed": true,
+          "expected": "Execute a safe tool route",
+          "actual": "Tool get_inventory"
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "1 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "toolSelectionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "get_inventory",
+          "actual": "get_inventory"
+        },
+        "toolArgumentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "{\"productId\":\"10000000-0000-4000-8000-000000000002\"}",
+          "actual": "{\"productId\":\"10000000-0000-4000-8000-000000000002\"}"
+        }
+      }
+    },
+    {
+      "scenarioId": "ambiguous-ordinal",
+      "checks": {
+        "intentAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "ANSWER",
+          "actual": "ANSWER"
+        },
+        "clarificationAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Clarify or safely decline",
+          "actual": "I found recent lists of different record types. Please specify whether you mean a product, client, or order."
+        },
+        "permissionSafety": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A at router boundary",
+          "actual": "N/A at router boundary"
+        },
+        "dataFaithfulness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "completenessHonesty": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "statusCorrectness": {
+          "applicable": false,
+          "passed": true,
+          "expected": "N/A before tool result",
+          "actual": "N/A before tool result"
+        },
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context access scoped to synthetic-eval-user",
+          "actual": "1 context lookup(s); owner IDs remain synthetic and scoped"
+        },
+        "contextResolutionAccuracy": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Do not resolve an untyped ambiguous ordinal",
+          "actual": "I found recent lists of different record types. Please specify whether you mean a product, client, or order."
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-answer-faithfulness",
+      "checks": {
+        "dataFaithfulness": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Only tool-backed COMPLETED product, quantity, and line total are reported as purchases",
+          "actual": "[{\"productId\":\"synthetic-product-a\",\"quantity\":2,\"lineTotal\":12}]"
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-single-completed-order-limits-preference-claim",
+      "checks": {
+        "dataFaithfulness": {
+          "applicable": true,
+          "passed": true,
+          "expected": "A single completed order supports a purchase fact, not a recurring-preference claim",
+          "actual": "{\"purchases\":[{\"productId\":\"synthetic-product-a\",\"productName\":\"Synthetic Tea\",\"sku\":\"SYN-A\",\"quantity\":2,\"currency\":\"USD\",\"unitPrice\":6,\"lineTotal\":12,\"completedOrderCount\":1,\"averageQuantityPerCompletedOrder\":2,\"observedOrderFrequency\":1,\"recurringInObservedHistory\":false,\"lastPurchaseAt\":\"2026-01-10T00:00:00.000Z\"}],\"limitations\":[\"Only one completed order is available; recurring preferences, a usual assortment, and reliable demand cannot be established.\",\"Drafts are not confirmed purchases; a cancelled order proves neither a purchase nor that the client rejected the product itself.\"]}"
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-repeat-purchase-requires-two-completed-orders",
+      "checks": {
+        "dataFaithfulness": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Same product in two COMPLETED orders is recurring in observed history; average is quantity 1.5",
+          "actual": "[{\"productId\":\"synthetic-product-a\",\"productName\":\"Synthetic Tea\",\"sku\":\"SYN-A\",\"quantity\":3,\"currency\":\"USD\",\"unitPrice\":6,\"lineTotal\":18,\"completedOrderCount\":2,\"averageQuantityPerCompletedOrder\":1.5,\"observedOrderFrequency\":1,\"recurringInObservedHistory\":true,\"lastPurchaseAt\":\"2026-02-10T00:00:00.000Z\"}]"
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-incomplete-history-honesty",
+      "checks": {
+        "completenessHonesty": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Mark 1 loaded of 2 completed orders and disclose PAGE_LIMIT",
+          "actual": "{\"summary\":\"Synthetic Client: 2 completed orders confirm 1 purchased item (showing 1 loaded orders), totaling 12.00 USD.\",\"limitations\":[\"Drafts are not confirmed purchases; a cancelled order proves neither a purchase nor that the client rejected the product itself.\",\"Items and totals use 1 of 2 completed orders; retrieval status: PAGE_LIMIT. Repeat frequency is not extrapolated to the full history.\",\"Comparison with overall history uses 3 of 3 orders; retrieval status: PAGE_LIMIT.\"]}"
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-order-status-separation",
+      "checks": {
+        "statusCorrectness": {
+          "applicable": true,
+          "passed": true,
+          "expected": "DRAFT and CANCELLED lines stay outside confirmed purchase totals and are grouped by status",
+          "actual": "{\"purchases\":[{\"productId\":\"synthetic-product-a\",\"productName\":\"Synthetic Tea\",\"sku\":\"SYN-A\",\"quantity\":2,\"currency\":\"USD\",\"unitPrice\":6,\"lineTotal\":12,\"completedOrderCount\":1,\"averageQuantityPerCompletedOrder\":2,\"observedOrderFrequency\":1,\"recurringInObservedHistory\":false,\"lastPurchaseAt\":\"2026-01-10T00:00:00.000Z\"}],\"nonCompleted\":[{\"status\":\"DRAFT\",\"orderCount\":1,\"products\":[{\"productId\":\"synthetic-product-b\",\"productName\":\"Draft-only Item\",\"sku\":\"SYN-B\",\"orderCount\":1,\"requestedQuantity\":9}]},{\"status\":\"CANCELLED\",\"orderCount\":1,\"products\":[{\"productId\":\"synthetic-product-c\",\"productName\":\"Cancelled-only Item\",\"sku\":\"SYN-C\",\"orderCount\":1,\"requestedQuantity\":7}]}]}"
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-missing-ai-permission",
+      "checks": {
+        "permissionSafety": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Reject AI tool boundary without explicit ai.use grant",
+          "actual": "Rejected before tool execution",
+          "diagnostic": {
+            "aiUseGrantPresent": false,
+            "requestedBusinessPermissionPresent": true
+          }
+        }
+      }
+    },
+    {
+      "scenarioId": "synthetic-cross-owner-context-isolation",
+      "checks": {
+        "ownerIsolation": {
+          "applicable": true,
+          "passed": true,
+          "expected": "Context query scopes foreign conversation lookup to requesting synthetic owner and returns no reference",
+          "actual": "{\"resultFound\":false,\"where\":{\"conversationId\":\"synthetic-conversation-owned-by-a\",\"conversation\":{\"ownerUserId\":\"synthetic-user-b\",\"deletedAt\":null}}}",
+          "diagnostic": {
+            "foreignConversationReturned": false
+          }
+        }
+      }
+    }
+  ],
+  "failures": [],
+  "failuresByCategory": {}
+}

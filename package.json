@@ -2,6 +2,13 @@
   "name": "kaufbund-crm",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test ai/*.test.ts" },
-  "engines": { "node": ">=24" }
+  "scripts": {
+    "test": "node --test ai/*.test.ts && npm --prefix backend test",
+    "setup": "node local.mjs setup",
+    "start": "node local.mjs start",
+    "owner": "npm --prefix backend run create-owner"
+  },
+  "engines": {
+    "node": ">=24"
+  }
 }

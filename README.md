@@ -1,45 +1,105 @@
 # Kaufbund CRM
 
-**TypeScript · Vue 3 · Prisma · PostgreSQL**
+**Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma**
 
-How do you answer “What does this customer buy most often?” when the assistant has only seen the first page of orders?
+Run a wholesale CRM locally. Manage customers, build orders, track stock and review sales in a single staff workspace. The optional AI assistant can analyse order history and prepare changes for a staff member to review.
 
-Kaufbund calculates purchase statistics in the database. The assistant can then report totals across the matching orders and explain when it has only seen a sample of the products. If a staff member requests a change, the CRM shows the proposed edits for review.
+[Local installation](#local-installation) · [Architecture](#architecture) · [AI review](#how-a-proposed-edit-works) · [Source guide](#source-guide)
 
-This repository contains selected source files adapted from the CRM. The AI utilities run in isolation. The database and Vue examples show integration points in the larger application.
+![Four completed orders contain six units of coffee. That averages 1.5 units across all orders and 3 among orders containing coffee.](docs/orders.gif)
 
-## Read the code
+### Why the denominator matters
 
-| Question | Implementation |
-| --- | --- |
-| Which orders count? | [Order analysis](orders/order-dataset-analytics.ts) separates completed purchases from other statuses and keeps totals in their original currencies. |
-| Can the assistant continue a query? | [Dataset checkpoints](ai/ai-dataset-checkpoints.ts) preserve filters and the next cursor. Expired checkpoints and those with different permissions are skipped. |
-| What appears while a response streams? | [Answer preview](ai/ai-live-text.ts) decodes the visible text prefix and stops at incomplete escape sequences. |
-| What will the staff member see? | [Approval preview](review/AiApprovalPreview.vue) compares the original and proposed order side by side, including quantities, totals and notes. |
+A buyer orders coffee twice in four orders. For a forecast across **all orders**, use 6 ÷ 4 = **1.5 units**. To estimate the size of the next **coffee purchase**, use 6 ÷ 2 = **3 units**. The [order query](backend/src/orders/order-dataset-analytics.ts) computes both figures over completed orders, even when the assistant sees only a page of results. It keeps amounts in different currencies separate.
 
-## A small example
+## Local installation
 
-Imagine four completed orders. Two contain the same product, with three units in each. The two averages answer different questions.
-
-| Metric | Calculation | Result |
-| --- | --- | --- |
-| Units per completed order | 6 ÷ 4 | 1.5 |
-| Units when the product was purchased | 6 ÷ 2 | 3 |
-
-The [query](orders/order-dataset-analytics.ts) returns both values. It also reports whether the product list is complete, independently of whether the order totals are complete.
-
-## Run the tests
-
-With Node.js 24 or later, run the following from the repository root. No package installation, database or API key is required.
+Use Node.js 24.15+ or 26, npm, Git and a fresh local PostgreSQL database. The commands below use Bash or Zsh. No provider account is needed for core CRM features.
 
 ```sh
-npm test
+git clone https://github.com/borisovvilyaa/kaufbund-crm.git
+cd kaufbund-crm
 ```
 
-[Three tests](ai/crm.test.ts) cover permission changes and expiry, cursor removal after the final page, and partial JSON responses.
+**1. Prepare PostgreSQL.** If you already have a local database, set `DATABASE_URL` to its connection URL. Otherwise start a dedicated database with Docker and a randomly generated password.
 
-## Integration notes
+```sh
+DB_PASSWORD=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
+docker run -d --name kaufbund-postgres -p 127.0.0.1:55439:5432 \
+  -e POSTGRES_DB=kaufbund -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+  -v kaufbund-data:/var/lib/postgresql/data postgres:17
+export DATABASE_URL="postgresql://postgres:$DB_PASSWORD@127.0.0.1:55439/kaufbund"
+```
 
-- **Orders** expects a generated Prisma client and a transaction from the host application. The caller must enforce the same authorized scope for the Prisma and SQL filters.
-- **Review** accepts a preview, a pending flag and an optional product lookup supplied by the host. The component displays a proposal. Authorization and execution stay on the server.
-- **AI** assumes checkpoints are stored per user and conversation. Matching permissions alone cannot establish ownership.
+**2. Build the CRM.** Once PostgreSQL is ready, run the setup from the repository root.
+
+```sh
+npm run setup
+```
+
+Setup installs both locked dependency trees, builds the API and UI, applies migrations and seeds categories, roles and permissions. It saves the local connection URL and a new session secret in the ignored file `backend/.env`. Keep that file private.
+
+**3. Create the first owner.** Save the generated password in your password manager. Run this step once.
+
+```sh
+OWNER_PASSWORD=$(node -p "require('node:crypto').randomBytes(18).toString('hex')")
+OWNER_EMAIL=owner@example.com OWNER_PASSWORD="$OWNER_PASSWORD" npm run owner
+printf 'Local owner password: %s\n' "$OWNER_PASSWORD"
+unset OWNER_PASSWORD DB_PASSWORD DATABASE_URL
+npm start
+```
+
+Open [the staff workspace](http://127.0.0.1:35898) and sign in as `owner@example.com`. Create a customer, add a product and open **Orders → New order**. The [API explorer](http://127.0.0.1:35897/api/docs) runs separately.
+
+Stop both processes with Ctrl+C. For a later session, start your database again (`docker start kaufbund-postgres` for the Docker example), then run `npm start`. Run `npm test` after setup to execute the focused examples and backend unit tests.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Staff browser] --> B[Nuxt workspace]
+  B -->|Same-origin API proxy| C[NestJS API]
+  C --> D[Orders and inventory]
+  C --> E[AI task worker]
+  E -->|Scoped tools| D
+  D --> F[(PostgreSQL)]
+  E --> F
+  E -. Optional .-> G[Model provider]
+  C -. Media .-> H[S3 storage]
+```
+
+## How a proposed edit works
+
+```mermaid
+sequenceDiagram
+  actor Staff
+  participant UI as Vue workspace
+  participant API as CRM API
+  participant Agent as AI worker
+  Staff->>UI: Request an order change
+  UI->>API: Submit request
+  API->>Agent: Start a scoped task
+  Agent-->>UI: Return a proposed change via the API
+  UI-->>Staff: Show original and proposed totals
+  alt Staff approves
+    Staff->>API: Confirm the proposal
+    API->>API: Check permissions and apply the change
+  else Staff declines
+    Staff->>API: Reject the proposal
+  end
+```
+
+**Optional services.** Media uploads need your own S3 bucket, credentials and HTTPS CDN URL. AI is off by default. Live provider access requires your own key, model, provider controls and data retention decisions. Review [configuration](backend/src/config/configuration.ts), [provider access](backend/src/ai-platform/ai-platform-availability.service.ts) and [storage validation](backend/src/config/env.validation.ts) before enabling integrations. Use synthetic data for experiments.
+
+## Source guide
+
+| Start here | What to look for |
+| --- | --- |
+| [Staff workspace](admin/app/pages) | Orders, inventory, customer records and analytics |
+| [Order service](backend/src/orders/orders.service.ts) | How the API handles an order across its lifecycle |
+| [Database schema](backend/prisma/schema.prisma) | Relations between customers, products, staff and orders |
+| [AI orchestration](backend/src/ai-platform/orchestration/ai-orchestrator.service.ts) | Task execution and tool selection |
+| [Approval preview](admin/app/components/AiApprovalPreview.vue) and [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) | How a proposed change moves from review to execution |
+| [Standalone examples](ai/crm.test.ts) | Resume a query and decode streamed text with Node's test runner |
+
+The local edition includes the staff application and its backend. The storefront, production infrastructure, private data and deployment workflows are outside this repository.

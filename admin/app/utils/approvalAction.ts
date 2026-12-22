@@ -1,0 +1,40 @@
+const actions: Record<string, [string, string]> = {
+  crm_delete_orders: ['Delete orders', 'Delete orders'],
+  crm_update_orders: ['Update orders', 'Update orders'],
+  crm_update_order_operations: ['Update order details', 'Update order details'],
+  crm_create_orders: ['Create orders', 'Create orders'],
+  crm_set_order_status: ['Change order status', 'Change order status'],
+  append_draft_order_note: ['Add internal note', 'Add internal note'],
+  crm_create_products: ['Add products', 'Add products'],
+  crm_update_products: ['Update products', 'Update products'],
+  crm_delete_products: ['Delete products', 'Delete products'],
+  crm_set_product_status: ['Change product status', 'Change product status'],
+  crm_create_clients: ['Add customers', 'Add customers'],
+  crm_update_clients: ['Update customers', 'Update customers'],
+  crm_set_client_status: ['Change customer status', 'Change customer status'],
+  crm_delete_clients: ['Delete customers', 'Delete customers'],
+  crm_adjust_inventory: ['Adjust stock', 'Adjust stock'],
+  crm_create_brands: ['Add brands', 'Add brands'],
+  crm_update_brands: ['Update brands', 'Update brands'],
+  crm_set_brand_status: ['Change brand status', 'Change brand status'],
+  crm_delete_brands: ['Delete brands', 'Delete brands'],
+  crm_create_categories: ['Add categories', 'Add categories'],
+  crm_update_categories: ['Update categories', 'Update categories'],
+  crm_set_category_status: ['Change category status', 'Change category status'],
+  crm_delete_categories: ['Delete categories', 'Delete categories'],
+  crm_remove_category_covers: ['Remove category covers', 'Remove category covers'],
+  crm_update_product_images: ['Edit product images', 'Edit product images'],
+  crm_reorder_product_images: ['Reorder images', 'Reorder images'],
+  crm_delete_product_images: ['Remove product images', 'Remove product images'],
+  crm_update_business_settings: ['Update CRM settings', 'Update CRM settings'],
+  crm_update_staff: ['Update staff profiles', 'Update staff profiles'],
+  crm_set_staff_status: ['Change staff status', 'Change staff status'],
+  crm_create_roles: ['Create roles', 'Create roles'],
+  crm_set_role_permissions: ['Change role permissions', 'Change role permissions'],
+  crm_set_staff_permissions: ['Change staff permissions', 'Change staff permissions'],
+}
+
+export function approvalAction(tool: string, russian: boolean) {
+  const labels = actions[tool] ?? ['Apply changes', 'Apply changes']
+  return labels[0]
+}

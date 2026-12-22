@@ -1,0 +1,4 @@
+CREATE TABLE "CustomerNote" (
+  "clientId" UUID PRIMARY KEY REFERENCES "Client"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "body" TEXT NOT NULL
+);
