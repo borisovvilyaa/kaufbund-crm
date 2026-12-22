@@ -1,14 +1,60 @@
 # Kaufbund CRM
 
-**Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma**
+**Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma · OpenAI Agents SDK**
 
-Run a wholesale CRM locally. Manage customers, build orders, track stock and review sales in a single staff workspace. The optional AI assistant can analyse order history and prepare changes for a staff member to review.
+Kaufbund is a wholesale CRM for the people who take repeat orders, check inventory and manage customer accounts. A sales rep can look up a buyer’s last purchase, check what is available today and prepare a new order. The optional AI assistant works with those same records through tools defined by the backend.
 
-[Local installation](#local-installation) · [Architecture](#architecture) · [AI review](#how-a-proposed-edit-works) · [Source guide](#source-guide)
+[Product tour](#product-tour) · [AI tools](#how-the-assistant-works) · [Local installation](#local-installation) · [Architecture](#architecture) · [Source guide](#source-guide)
+
+![Kaufbund overview with order queues, recent customers and stock alerts](docs/screens/dashboard.png)
+
+## Product tour
+
+The screenshots come from a local workspace with 12 fictional buyers, 12 products and 165 orders. Select an image to inspect the full screen.
+
+| [![Order list showing draft, confirmed and completed orders](docs/screens/orders.png)](docs/screens/orders.png) | [![Stock levels and reorder thresholds](docs/screens/inventory.png)](docs/screens/inventory.png) |
+| --- | --- |
+| **Orders** · Find a customer’s draft, check its value and track it through completion. | **Inventory** · See which items are running low before promising a delivery. |
+
+[![Sales trends, completed orders and average order value compared with the previous period](docs/screens/analytics.png)](docs/screens/analytics.png)
+
+**Sales analytics** · Compare two periods to see whether growth came from more completed orders or a higher average order value. In this example, revenue rose 51.4% while average order value fell 1.9%.
+
+## How the assistant works
+
+> Check Cedar Coffee’s last completed order and current stock. Prepare a restock proposal under $500.
+
+![Kaufbund AI workspace with an example request ready to send](docs/screens/ai.png)
+
+The screenshot shows an unsent prompt. Here is one possible execution path. The model chooses tools at runtime, so the exact sequence depends on the request, available records and staff permissions.
+
+| Step | Custom tools | What happens |
+| --- | --- | --- |
+| Identify the buyer | `search_clients` | Find matching accounts and resolve which customer the request refers to. |
+| Reconstruct the purchase | `get_client_orders`, `get_order` | Find a completed order and inspect its line items. |
+| Check availability | `search_products`, `get_inventory` | Compare past quantities with current stock and prices. |
+| Prepare a quote | `commercial_proposal`, `working_objects` | Calculate a proposal within the budget and keep a version in the conversation. The buyer’s order history stays unchanged. |
+| Create a draft on request | `prepare_draft_order` | If the rep asks to turn the quote into an order, present a draft for confirmation. |
+
+A follow-up like *“Keep the same products but lower the cap to $400”* can use the [saved proposal](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts). The [working object store](backend/src/ai-platform/tools/ai-working-objects.service.ts) tracks versions so a revision can refer to an earlier calculation.
+
+### Who decides what the agent can do?
+
+![AI administration showing tool versions, risk levels, required permissions and allowed output fields](docs/screens/ai-admin.png)
+
+The local database contained **57 enabled tool definitions** when these screenshots were taken. Each user gets a narrower selection based on permissions and runtime settings.
+
+- **Tool registration.** The [registry](backend/src/ai-platform/tools/ai-tool-registry.service.ts) pairs enabled database definitions with handlers implemented in TypeScript. The [SDK runner](backend/src/ai-platform/orchestration/ai-sdk-runner.ts) handles model turns and tool calls.
+- **Access checks.** The [executor](backend/src/ai-platform/tools/ai-tool-executor.service.ts) validates arguments and reads current grants for each call. Checking stock and adjusting stock require different permissions. A run-specific key helps identify repeated calls during retries.
+- **Delegation.** When enabled, [delegate_tasks](backend/src/ai-platform/orchestration/ai-delegation.ts) lets the parent split independent checks across workers. Each child receives selected tools, context, working object keys and a call allowance. A child cannot approve a CRM write.
+- **Large results.** [Checkpoints](backend/src/ai-platform/orchestration/ai-dataset-checkpoints.ts) let the assistant resume a paginated query. A changed permission set invalidates the continuation. [Order aggregates](backend/src/orders/order-dataset-analytics.ts) distinguish full totals from a partial product list.
+- **Review and recovery.** The [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) checks permissions again. For edits with a calculated preview, it recomputes the result and requests a fresh proposal if prices or records changed. The [task worker](backend/src/ai-platform/tasks/ai-task-worker.service.ts) can reclaim an expired lease after an interruption.
+
+**Local defaults.** The AI workspace requires explicit `ai.use` access. Administration requires `ai.manage`. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both. Platform enablement, the budget policy, the emergency stop and provider data sharing are separate controls. The screenshots use a local test account with explicit grants and no external model connection.
+
+### How the CRM calculates a repeat purchase
 
 ![Four completed orders contain six units of coffee. That averages 1.5 units across all orders and 3 among orders containing coffee.](docs/orders.gif)
-
-### Why the denominator matters
 
 A buyer orders coffee twice in four orders. For a forecast across **all orders**, use 6 ÷ 4 = **1.5 units**. To estimate the size of the next **coffee purchase**, use 6 ÷ 2 = **3 units**. The [order query](backend/src/orders/order-dataset-analytics.ts) computes both figures over completed orders, even when the assistant sees only a page of results. It keeps amounts in different currencies separate.
 
