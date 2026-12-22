@@ -26,17 +26,15 @@ The screenshots come from a local workspace with 12 fictional buyers, 12 product
 
 ![Kaufbund AI workspace with an example request ready to send](docs/screens/ai.png)
 
-The screenshot shows an unsent prompt. Here is one possible execution path. The model chooses tools at runtime, so the exact sequence depends on the request, available records and staff permissions.
+The screenshot shows an unsent prompt.
 
-| Step | Custom tools | What happens |
-| --- | --- | --- |
-| Identify the buyer | `search_clients` | Find matching accounts and resolve which customer the request refers to. |
-| Reconstruct the purchase | `get_client_orders`, `get_order` | Find a completed order and inspect its line items. |
-| Check availability | `search_products`, `get_inventory` | Compare past quantities with current stock and prices. |
-| Prepare a quote | `commercial_proposal`, `working_objects` | Calculate a proposal within the budget and keep a version in the conversation. The buyer’s order history stays unchanged. |
-| Create a draft on request | `prepare_draft_order` | If the rep asks to turn the quote into an order, present a draft for confirmation. |
+### One possible tool path
 
-A follow-up like *“Keep the same products but lower the cap to $400”* can use the [saved proposal](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts). The [working object store](backend/src/ai-platform/tools/ai-working-objects.service.ts) tracks versions so a revision can refer to an earlier calculation.
+The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. One possible path is shown below.
+
+![Example AI tool flow: resolve the buyer, inspect completed orders, check current products and stock, then save a versioned restock proposal. A separate approval is required to create a CRM order.](docs/screens/ai-tool-flow.svg)
+
+Read tools fetch customer, order, catalog and inventory data from the CRM. The [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) checks the selected quantities against current prices and stock, then saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up like *“Keep the same products but lower the cap to $400”* can revise that version. It does not change order history or create an order. `prepare_draft_order` is a separate step, used only when the rep explicitly requests an order; a human must approve it before the CRM order is created.
 
 ### Who decides what the agent can do?
 
@@ -51,12 +49,6 @@ The local database contained **57 enabled tool definitions** when these screensh
 - **Review and recovery.** The [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) checks permissions again. For edits with a calculated preview, it recomputes the result and requests a fresh proposal if prices or records changed. The [task worker](backend/src/ai-platform/tasks/ai-task-worker.service.ts) can reclaim an expired lease after an interruption.
 
 **Local defaults.** The AI workspace requires explicit `ai.use` access. Administration requires `ai.manage`. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both. Platform enablement, the budget policy, the emergency stop and provider data sharing are separate controls. The screenshots use a local test account with explicit grants and no external model connection.
-
-### How the CRM calculates a repeat purchase
-
-![Four completed orders contain six units of coffee. That averages 1.5 units across all orders and 3 among orders containing coffee.](docs/orders.gif)
-
-A buyer orders coffee twice in four orders. For a forecast across **all orders**, use 6 ÷ 4 = **1.5 units**. To estimate the size of the next **coffee purchase**, use 6 ÷ 2 = **3 units**. The [order query](backend/src/orders/order-dataset-analytics.ts) computes both figures over completed orders, even when the assistant sees only a page of results. It keeps amounts in different currencies separate.
 
 ## Local installation
 
