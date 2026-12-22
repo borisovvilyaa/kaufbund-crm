@@ -32,7 +32,7 @@ The screenshot shows an unsent prompt.
 
 The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. One possible path is shown below.
 
-![Example AI tool flow: resolve the buyer, inspect completed orders, check current products and stock, then save a versioned restock proposal. A separate approval is required to create a CRM order.](docs/screens/ai-tool-flow.svg)
+![Animated example of the model resolving the buyer, checking order history and live stock, and saving a versioned proposal before the separate human approval step for a CRM order.](docs/screens/ai-tool-flow.gif)
 
 Read tools fetch customer, order, catalog and inventory data from the CRM. The [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) checks the selected quantities against current prices and stock, then saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up like *“Keep the same products but lower the cap to $400”* can revise that version. It does not change order history or create an order. `prepare_draft_order` is a separate step, used only when the rep explicitly requests an order; a human must approve it before the CRM order is created.
 
