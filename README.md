@@ -22,19 +22,21 @@ The screenshots come from a local workspace with 12 fictional buyers, 12 product
 
 ## How the assistant works
 
-> Check Cedar Coffee’s last completed order and current stock. Prepare a restock proposal under $500.
+> Studio Alba needs 60 bags of Espresso Roma. Do we have enough?
 
-![Kaufbund AI workspace with an example request ready to send](docs/screens/ai.png)
+![After Effects demo dialogue: Studio Alba needs 60 bags of Espresso Roma and asks whether there is enough stock](docs/screens/ai-demo-prompt.png)
 
-The screenshot shows an unsent prompt.
+This is the staged request from the BeatSync demo. The animation uses its demo data: 86 bags in stock, a price of $18 per bag, a $1,080 total and order **#010488**. It is an explainer render, not a live CRM session.
 
 ### One possible tool path
 
-The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. One possible path is shown below.
+The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. For this request, one possible path is to find the customer and product, check live inventory and prepare a server-calculated order preview.
 
-![Animated example of the model resolving the buyer, checking order history and live stock, and saving a versioned proposal before the separate human approval step for a CRM order.](docs/screens/ai-tool-flow.gif)
+![Animated excerpt from the Kaufbund BeatSync demo showing the stock check, price calculation, order confirmation and invoice](docs/screens/ai-tool-flow.gif)
 
-Read tools fetch customer, order, catalog and inventory data from the CRM. The [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) checks the selected quantities against current prices and stock, then saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up like *“Keep the same products but lower the cap to $400”* can revise that version. It does not change order history or create an order. `prepare_draft_order` is a separate step, used only when the rep explicitly requests an order; a human must approve it before the CRM order is created.
+`search_clients` and `search_products` resolve names to CRM records. `get_inventory` reads current stock. `prepare_draft_order` then checks the active business customer, product availability and business price, and calculates the order total on the server. It prepares a proposal; the rep must approve it before the CRM order is created. Stock is not reserved by the preview. After approval, the CRM can create the order and invoice shown in the demo.
+
+For quote-only work, the separate [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up can revise that proposal without changing order history or creating an order.
 
 ### Who decides what the agent can do?
 
