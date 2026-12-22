@@ -24,8 +24,6 @@ The screenshots come from a local workspace with 12 fictional buyers, 12 product
 
 > Studio Alba needs 60 bags of Espresso Roma. Do we have enough?
 
-![After Effects demo dialogue: Studio Alba needs 60 bags of Espresso Roma and asks whether there is enough stock](docs/screens/ai-demo-prompt.png)
-
 This is the staged request from the BeatSync demo. The animation uses its demo data: 86 bags in stock, a price of $18 per bag, a $1,080 total and order **#010488**. It is an explainer render, not a live CRM session.
 
 ### One possible tool path
