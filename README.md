@@ -2,6 +2,8 @@
 
 **Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma · OpenAI Agents SDK**
 
+**Portfolio project · Noncommercial use.** Kaufbund CRM is not for sale. The project's original code is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal study and noncommercial use are allowed; commercial use requires separate permission. Third-party dependencies remain under their own licenses.
+
 Kaufbund is a wholesale CRM for the people who take repeat orders, check inventory and manage customer accounts. A sales rep can look up a buyer’s last purchase, check what is available today and prepare a new order. The optional AI assistant works with those same records through tools defined by the backend.
 
 [Product tour](#product-tour) · [AI tools](#how-the-assistant-works) · [Local installation](#local-installation) · [Architecture](#architecture) · [Source guide](#source-guide)
@@ -141,3 +143,5 @@ sequenceDiagram
 | [Standalone examples](ai/crm.test.ts) | Resume a query and decode streamed text with Node's test runner |
 
 The local edition includes the staff application and its backend. The storefront, production infrastructure, private data and deployment workflows are outside this repository.
+
+P.S. Kaufbund is also my diploma project.
