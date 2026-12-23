@@ -36,13 +36,12 @@ import {
   MAX_DELEGATION_CHILDREN, parseDelegation, type DelegatedResult, type DelegatedTask,
 } from './ai-delegation.js';
 
-import { workloadProfile, compactUniformRows, nativeCompactionThreshold, parentReasoningEffort } from './ai-execution-efficiency.js';
+import { workloadProfile, nativeCompactionThreshold, parentReasoningEffort } from './ai-execution-efficiency.js';
 import { trackAiRequests } from '../providers/ai-request-attribution.js';
 
 import { LEGACY_CRM_SNAPSHOT, projectReplay } from './ai-replay-input.js';
 
 type RuntimeSettings = Awaited<ReturnType<AiRuntimeSettingsService['get']>>;
-type FinancialPolicy = Awaited<ReturnType<AiFinancialControlService['reserve']>>;
 
 const CRM_DISCOVERY_TOOL = 'select_crm_tools';
 
@@ -78,32 +77,16 @@ const RESPONSE_SCHEMA = [
   'Do not reveal internal IDs, reasoning, tool contracts or permissions. Do not claim a business change without backend confirmation.',
 ].join(' ');
 
-const TOOL_DESCRIPTIONS: Record<string, string> = {
-  search_products: 'Search catalog or submit up to 20 exact SKUs in one batch. recordStatus defaults to active and also accepts inactive or all. Leave search and inStock null for an unfiltered SKU check. Use cursor to continue through matching results.',
-  get_product: 'Read one product by opaque productRef from a search.',
-  search_clients: 'Search customers by partial name. recordStatus defaults to active and also accepts inactive or all. Use cursor to continue through matching results.',
-  get_client: 'Read one customer using an opaque clientRef from a search.',
-  search_orders: 'Search by numeric invoice number or exact order number, by a resolved client, or list orders. For periods omit search and filter createdAt with inclusive dateFrom/dateTo (YYYY-MM-DD or UTC ISO timestamp). Use aggregate=true for server-calculated totals or cursor to continue through rows.',
-  get_order: 'Read one order by numeric invoice number, exact order number or an existing opaque orderRef.',
-  get_client_orders: 'Read customer orders by opaque clientRef. Set status null for all statuses and completeHistory=true for server-calculated aggregates. Use cursor for the next order page.',
-  get_inventory: 'Read live stock by opaque productRef or search terms. For zero-stock catalog products use search_products with inStock=false.',
-  prepare_draft_order: 'Save a draft proposal for a business client using backend-issued client and product references. Include any explicit budget and requested internal note. User approval is required to create the order.',
-};
-
-const CRM_REFERENCE_FIELDS: Record<string, 'Product' | 'Client' | 'Order'> = { productId: 'Product', clientId: 'Client', orderId: 'Order' };
-
-const REFERENCE_INPUTS: Record<string, Record<string, 'Product' | 'Client' | 'Order'>> = {
-  get_product: { productRef: 'Product' },
-  get_client: { clientRef: 'Client' },
-  search_orders: { clientRef: 'Client' },
-  get_order: { orderRef: 'Order' },
-  append_draft_order_note: { orderRef: 'Order' },
-  get_client_orders: { clientRef: 'Client' },
-  get_inventory: { productRef: 'Product' },
-};
+import { AiAgentToolCatalog } from './ai-agent-tool-catalog.js';
+import { AiAgentToolOutputMapper } from './ai-agent-tool-output-mapper.js';
+import { AiAgentCrmReferenceResolver } from './ai-agent-crm-reference-resolver.js';
 
 @Injectable()
 export class AiAgentRuntimeService {
+  private readonly toolCatalog: AiAgentToolCatalog;
+  private readonly outputMapper = new AiAgentToolOutputMapper();
+  private readonly referenceResolver: AiAgentCrmReferenceResolver;
+
   constructor(
     @Inject(AI_AGENT_PROVIDER) private readonly provider: AiAgentProvider,
     private readonly registry: AiToolRegistryService,
@@ -117,7 +100,10 @@ export class AiAgentRuntimeService {
     private readonly config: ConfigService,
     @Optional() private readonly finance?: AiFinancialControlService,
     @Optional() private readonly settingsService?: AiRuntimeSettingsService,
-  ) {}
+  ) {
+    this.toolCatalog = new AiAgentToolCatalog(this.registry, availability);
+    this.referenceResolver = new AiAgentCrmReferenceResolver(context);
+  }
 
   async run(args: {
     taskId: string;
@@ -205,7 +191,7 @@ export class AiAgentRuntimeService {
       }
       await this.authorization.recordRunPermissions(args.runId, actorGrants);
       const context = await this.contextBuilder.build(args.ownerUserId, args.conversationId, args.triggerMessageId, actorGrants, settings);
-      const catalog = await this.catalog(actorGrants, settings);
+      const catalog = await this.toolCatalog.build(actorGrants, settings);
       const tools = catalog.map(({ tool }) => tool);
       const writeTools = new Set(catalog.filter(({ risk }) => risk === 'WRITE').map(({ tool }) => tool.name));
       let pendingApproval = false;
@@ -821,13 +807,13 @@ export class AiAgentRuntimeService {
               guidance: 'Call one write tool by itself. Wait for any pending user confirmation before requesting another change.',
             } } as const;
           }
-          let toolInput: Awaited<ReturnType<AiAgentRuntimeService['resolveReferences']>>;
+          let toolInput: Awaited<ReturnType<AiAgentCrmReferenceResolver['resolve']>>;
           let toolResult: Awaited<ReturnType<AiToolExecutorService['execute']>>;
           let failureStage = 'arguments';
           try {
             const raw = this.parseArguments(call.arguments);
             failureStage = 'references';
-            toolInput = await this.resolveReferences(
+            toolInput = await this.referenceResolver.resolve(
               call.name, bindPrivateContacts(call.name, raw, context.privateContacts), args.ownerUserId, args.conversationId,
             );
             failureStage = 'tool';
@@ -878,8 +864,8 @@ export class AiAgentRuntimeService {
           if (toolResult.output.kind === 'orders' && saved?.items.length) hasResolvedOrderReference = true;
           const modelInput = this.parseArguments(call.arguments);
           const outbound = currentDefinition.handler.executionMode === 'DIRECT_WRITE'
-            ? { items: toolResult.output.items.map((item) => this.pick(item, ['orderNumber', 'status', 'noteAdded'])), summary: toolResult.output.summary }
-            : this.outbound(call.name, toolResult.output, saved?.items ?? [], currentPermissions, { modelInput, resolved: toolInput });
+            ? { items: toolResult.output.items.map((item) => this.outputMapper.pick(item, ['orderNumber', 'status', 'noteAdded'])), summary: toolResult.output.summary }
+            : this.outputMapper.outbound(call.name, toolResult.output, saved?.items ?? [], currentPermissions, { modelInput, resolved: toolInput });
           rememberPage(call.name, modelInput, toolResult.output, currentPermissions);
           verifiedFacts.set(toolResult.executionId, { tool: call.name, result: outbound });
           outputs.push({ type: 'function_call_output', call_id: call.callId, output: JSON.stringify(outbound) });
@@ -989,6 +975,10 @@ export class AiAgentRuntimeService {
         properties: { names: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' } } },
       },
     };
+  }
+
+  private modelSchema(name: string, source: AiJsonSchema, grants: Set<string>) {
+    return AiAgentToolCatalog.modelSchema(name, source, grants);
   }
 
   private async executeChild(options: {
@@ -1113,7 +1103,7 @@ export class AiAgentRuntimeService {
               outputs.push({ type: 'function_call_output', call_id: call.callId, output: JSON.stringify(nested) });
               continue;
             }
-            const toolInput = await this.resolveReferences(call.name, raw, args.ownerUserId, args.conversationId);
+            const toolInput = await this.referenceResolver.resolve(call.name, raw, args.ownerUserId, args.conversationId);
             const toolResult = await this.executor.execute({
               runId: args.runId, taskId: args.taskId, userId: args.ownerUserId, name: call.name, input: toolInput,
               sequence: DELEGATION_SEQUENCE_BASE + args.attempt * 100 + childIndex * MAX_DELEGATED_STEPS + toolCount,
@@ -1126,7 +1116,7 @@ export class AiAgentRuntimeService {
               ownerUserId: args.ownerUserId, conversationId: args.conversationId, runId: args.runId,
               sourceExecutionId: toolResult.executionId, output: toolResult.output, activateSearch: false,
             });
-            output = this.outbound(call.name, toolResult.output, saved?.items ?? [], latestGrants, { modelInput: raw, resolved: toolInput });
+            output = this.outputMapper.outbound(call.name, toolResult.output, saved?.items ?? [], latestGrants, { modelInput: raw, resolved: toolInput });
             options.rememberPage(call.name, raw, toolResult.output, latestGrants);
             evidence.push({ tool: call.name, result: output });
           } catch (error) {
@@ -1146,363 +1136,6 @@ export class AiAgentRuntimeService {
       if (providerOutstanding) options.unknownUsage();
       return publish(signal.aborted ? 'CANCELLED' : 'FAILED');
     }
-  }
-
-  private outbound(
-    name: string, output: AiToolOutput, resultItems: Array<{ id: string; entityId: string; safeSnapshot: Prisma.JsonValue }>,
-    grants: readonly string[], input?: { modelInput: Record<string, unknown>; resolved: Record<string, unknown> },
-  ) {
-    if (name === 'commercial_proposal' || name === 'working_objects' || name.startsWith('crm_')) {
-      const refs = new Map(resultItems.map((item) => [item.entityId, item.id]));
-      const bindings = name.startsWith('crm_') && input ? Object.keys(CRM_REFERENCE_FIELDS).flatMap((key) => {
-        const refKey = key.replace(/Id$/, 'Ref');
-        const reference = input.modelInput[refKey];
-        const id = input.resolved[key];
-        return typeof reference === 'string' && typeof id === 'string' ? [{ key, refKey, reference, id }] : [];
-      }) : [];
-      const items = output.items.map((row) => {
-        const safe = { ...row };
-        if (typeof safe.id === 'string' && refs.has(safe.id)) {
-          safe.entityRef = refs.get(safe.id);
-          delete safe.id;
-        }
-        for (const { key, refKey, reference, id } of bindings) {
-          if (safe[key] === id) {
-            safe[refKey] = reference;
-            delete safe[key];
-          }
-        }
-        return safe;
-      });
-      return {
-        ...(bindings.length ? { scope: Object.fromEntries(bindings.map(({ refKey, reference }) => [refKey, reference])) } : {}),
-        ...(name.startsWith('crm_') && output.completeness && !output.approval ? compactUniformRows(items) : { items }),
-        summary: output.summary,
-        ...(output.completeness ? { completeness: output.completeness } : {}),
-        ...(output.analysis ? { analysis: output.analysis } : {}),
-        ...(output.approval ? { requiresUserApproval: true, expiresAt: output.approval.expiresAt } : {}),
-      };
-    }
-    return this.toModelOutput(output, resultItems, grants);
-  }
-
-  private async catalog(grants: string[], settings?: RuntimeSettings) {
-    const handlers = await this.registry.enabledHandlers();
-    const result: Array<{ tool: AiAgentTool; risk: string; childSafe: boolean }> = [];
-    for (const { definition, handler } of handlers) {
-      if (settings?.confirmationPolicy === 'writes_disabled' && (definition.risk === 'WRITE' || definition.name === 'prepare_draft_order')) continue;
-      const description = handler.description ?? TOOL_DESCRIPTIONS[definition.name];
-      if (!description) continue;
-      if (
-        definition.risk !== 'READ' &&
-        !(definition.risk === 'STATE' && handler.executionMode === 'CONVERSATION_STATE') &&
-        ((definition.name !== 'prepare_draft_order' && !(definition.risk === 'WRITE' && ['DIRECT_WRITE', 'CONFIRMED_WRITE'].includes(handler.executionMode ?? ''))) || !this.availability.gateBEnabled())
-      ) continue;
-      const required = new Set<string>([
-        ...definition.permissions.map(({ permission }) => permission.code),
-        ...handler.requiredPermissions,
-      ]);
-      if ([...required].some((permission) => !grants.includes(permission))) continue;
-      const schema = this.modelSchema(definition.name, handler.inputSchema, new Set(grants));
-      result.push({
-        tool: { type: 'function', name: definition.name, description, parameters: schema, strict: true },
-        risk: definition.risk,
-        childSafe: definition.risk === 'READ' || (definition.name === 'working_objects' && handler.executionMode === 'CONVERSATION_STATE'),
-      });
-    }
-    return result;
-  }
-
-  private modelSchema(name: string, source: AiJsonSchema, grants: Set<string>) {
-    const schema = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
-    if (name.startsWith('crm_')) this.mapCrmSchemaReferences(schema);
-    const properties = schema.properties as Record<string, Record<string, unknown>> | undefined;
-    if (properties) {
-      const conditional: Record<string, string[]> = {
-        search_products: ['clientType', 'retailPrice', 'businessPrice', 'inStock', 'stockQuantity'],
-        get_product: ['clientType'],
-      };
-      for (const [field, permission] of Object.entries({
-        clientType: 'pricing.read', retailPrice: 'pricing.read', businessPrice: 'pricing.read',
-        inStock: 'inventory.read', stockQuantity: 'inventory.read',
-      })) {
-        if (conditional[name]?.includes(field) && !grants.has(permission)) delete properties[field];
-      }
-      if (name === 'search_products') {
-        if (!grants.has('inventory.read')) delete properties.aggregateStockAtMost;
-        const sort = properties.sortBy;
-        if (sort && Array.isArray(sort.enum)) {
-          sort.enum = sort.enum.filter((value) => {
-            if (value === 'retailPrice' || value === 'businessPrice') return grants.has('pricing.read');
-            if (value === 'stockQuantity') return grants.has('inventory.read');
-            return true;
-          });
-        }
-      }
-      if (name === 'search_orders' && !grants.has('clients.read')) delete properties.clientId;
-      if (name === 'get_inventory' && !grants.has('products.read')) delete properties.productId;
-      // Draft proposals may only refer to entities already resolved in this
-      // owner's conversation. Never ask the model to supply business UUIDs.
-      if (name === 'prepare_draft_order') {
-        const clientId = properties.clientId;
-        if (clientId) {
-          delete properties.clientId;
-          properties.clientRef = {
-            type: 'string', minLength: 1, maxLength: 80,
-            description: 'Opaque Client reference from an earlier client search; do not invent.',
-          };
-          const required = Array.isArray(schema.required) ? schema.required as string[] : [];
-          schema.required = required.map((field) => field === 'clientId' ? 'clientRef' : field);
-        }
-        const itemSchema = properties.items?.items as Record<string, unknown> | undefined;
-        const itemProperties = itemSchema?.properties as Record<string, Record<string, unknown>> | undefined;
-        if (itemSchema && itemProperties?.productId) {
-          delete itemProperties.productId;
-          itemProperties.productRef = {
-            type: 'string', minLength: 1, maxLength: 80,
-            description: 'Opaque Product reference from an earlier product search; do not invent.',
-          };
-          const required = Array.isArray(itemSchema.required) ? itemSchema.required as string[] : [];
-          itemSchema.required = required.map((field) => field === 'productId' ? 'productRef' : field);
-        }
-      }
-      const referenceFields = REFERENCE_INPUTS[name] ?? {};
-      for (const [key, entityType] of Object.entries(referenceFields)) {
-        const original = ({ Product: 'productId', Client: name === 'search_orders' || name === 'get_client_orders' ? 'clientId' : 'clientId', Order: 'orderId' } as const)[entityType];
-        if (!(original in properties)) continue;
-        const originalSchema = properties[original];
-        delete properties[original];
-        properties[key] = { type: 'string', minLength: 1, maxLength: 80, description: `Opaque ${entityType} reference returned by an earlier tool; do not invent.` };
-        const required = Array.isArray(schema.required) ? schema.required as string[] : [];
-        if (required.includes(original)) schema.required = required.map((field) => field === original ? key : field);
-        void originalSchema;
-      }
-      const transform = (node: Record<string, unknown>) => {
-        const props = node.properties as Record<string, Record<string, unknown>> | undefined;
-        if (props) {
-          const required = Array.isArray(node.required) ? node.required as string[] : [];
-          for (const [key, value] of Object.entries(props)) {
-            transform(value);
-            if (!required.includes(key) && typeof value.type === 'string') {
-              value.type = [value.type, 'null'];
-              if (Array.isArray(value.enum) && !value.enum.includes(null)) value.enum = [...value.enum, null];
-            }
-          }
-          node.required = Object.keys(props);
-          node.additionalProperties = false;
-        }
-        const items = node.items as Record<string, unknown> | undefined;
-        if (items) transform(items);
-      };
-      transform(schema);
-    }
-    return schema;
-  }
-
-  private mapCrmSchemaReferences(node: Record<string, unknown>) {
-    const properties = node.properties as Record<string, Record<string, unknown>> | undefined;
-    if (properties) {
-      for (const [field, entityType] of Object.entries(CRM_REFERENCE_FIELDS)) {
-        const original = properties[field];
-        if (!original) continue;
-        const reference = field.replace(/Id$/, 'Ref');
-        properties[reference] = {
-          type: 'string', minLength: 1, maxLength: 80,
-          description: `Opaque ${entityType} reference returned by an earlier tool.`,
-        };
-        delete properties[field];
-        if (Array.isArray(node.required)) node.required = node.required.map((entry) => entry === field ? reference : entry);
-      }
-      for (const value of Object.values(properties)) this.mapCrmSchemaReferences(value);
-    }
-    if (node.items && typeof node.items === 'object') this.mapCrmSchemaReferences(node.items as Record<string, unknown>);
-  }
-
-  private async resolveCrmReferences(value: unknown, ownerUserId: string, conversationId: string): Promise<unknown> {
-    if (Array.isArray(value)) return Promise.all(value.map((item) => this.resolveCrmReferences(item, ownerUserId, conversationId)));
-    if (!value || typeof value !== 'object') return value;
-    const entries = await Promise.all(Object.entries(value).map(async ([field, payload]) => {
-      const idField = field.replace(/Ref$/, 'Id');
-      const entityType = CRM_REFERENCE_FIELDS[idField];
-      if (!field.endsWith('Ref') || !entityType) {
-        if (Object.hasOwn(CRM_REFERENCE_FIELDS, field) && payload !== null) throw new BadRequestException('Use an opaque entity reference');
-        return [field, await this.resolveCrmReferences(payload, ownerUserId, conversationId)] as const;
-      }
-      if (payload === null) return [idField, null] as const;
-      if (typeof payload !== 'string') throw new BadRequestException('Entity reference must be a string');
-      const id = await this.context.resolveAgentReference({ ownerUserId, conversationId, entityType, reference: payload });
-      if (!id) throw new BadRequestException('Entity reference is stale or unavailable; search again or clarify');
-      return [idField, id] as const;
-    }));
-    return Object.fromEntries(entries);
-  }
-
-  private async resolveReferences(name: string, value: Record<string, unknown>, ownerUserId: string, conversationId: string) {
-    const result = name.startsWith('crm_') ? await this.resolveCrmReferences(value, ownerUserId, conversationId) as Record<string, unknown> : { ...value };
-    for (const [key, entry] of Object.entries(result)) if (entry === null) delete result[key];
-    if (name === 'prepare_draft_order') {
-      const resolve = async (field: string, entityType: 'Client' | 'Product') => {
-        const reference = result[field];
-        if (typeof reference !== 'string') throw new BadRequestException('Entity reference must be a string');
-        const entityId = await this.context.resolveAgentReference({ ownerUserId, conversationId, entityType, reference });
-        if (!entityId) throw new BadRequestException('Entity reference is stale or unavailable; search again or clarify');
-        return entityId;
-      };
-      result.clientId = await resolve('clientRef', 'Client');
-      delete result.clientRef;
-      if (!Array.isArray(result.items)) throw new BadRequestException('Draft-order items must be an array');
-      result.items = await Promise.all(result.items.map(async (value) => {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestException('Draft-order line must be an object');
-        const line = { ...(value as Record<string, unknown>) };
-        if (typeof line.productRef !== 'string') throw new BadRequestException('Product reference must be a string');
-        const entityId = await this.context.resolveAgentReference({ ownerUserId, conversationId, entityType: 'Product', reference: line.productRef });
-        if (!entityId) throw new BadRequestException('Product reference is stale or unavailable; search again or clarify');
-        delete line.productRef;
-        line.productId = entityId;
-        return line;
-      }));
-      return result;
-    }
-    for (const [refField, entityType] of Object.entries(REFERENCE_INPUTS[name] ?? {})) {
-      const reference = result[refField];
-      if (reference === undefined) continue;
-      if (typeof reference !== 'string') throw new BadRequestException('Entity reference must be a string');
-      const entityId = await this.context.resolveAgentReference({ ownerUserId, conversationId, entityType, reference });
-      if (!entityId) throw new BadRequestException('Entity reference is stale or unavailable; search again or clarify');
-      const idField = entityType === 'Product' ? 'productId' : entityType === 'Client' ? 'clientId' : 'orderId';
-      delete result[refField];
-      result[idField] = entityId;
-    }
-    return result;
-  }
-
-  private toModelOutput(output: AiToolOutput, resultItems: Array<{ id: string; entityId: string; safeSnapshot: Prisma.JsonValue }>, grants: readonly string[]) {
-    const refs = new Map(resultItems.map((item) => [item.entityId, item.id]));
-    if (output.kind === 'products' && output.analysis?.inventorySummary && grants.includes('inventory.read')) {
-      return { kind: 'products', inventorySummary: output.analysis.inventorySummary };
-    }
-    if (output.kind === 'products' && typeof output.completeness?.appliedFilters.requestedSkus === 'string') {
-      const requested = output.completeness.appliedFilters.requestedSkus.split(',');
-      const found = new Set(output.items.map((item) => String(item.sku).toLowerCase()));
-      const missingSkuCoverageComplete = output.completeness.isComplete && output.items.length === output.totalCount;
-      return {
-        kind: output.kind,
-        columns: ['entityRef', 'sku', 'name', 'currency', 'price', 'priceType', 'stockQuantity'],
-        rows: output.items.map((item) => [
-          typeof item.id === 'string' ? refs.get(item.id) ?? null : null,
-          item.sku, item.name, item.currency,
-          grants.includes('pricing.read') ? item.price ?? null : null,
-          grants.includes('pricing.read') ? item.priceType ?? null : null,
-          grants.includes('inventory.read') ? item.quantity ?? null : null,
-        ]),
-        matchedSkuCount: found.size,
-        requestedSkuCount: requested.length,
-        missingSkuCoverageComplete,
-        ...(missingSkuCoverageComplete ? { missingSkus: requested.filter((sku) => !found.has(sku.toLowerCase())) } : {}),
-        isComplete: output.completeness.isComplete,
-        observedAt: output.completeness.observedAt,
-        completeness: output.completeness,
-      };
-    }
-    if (output.analysis?.draftProposal) {
-      return {
-        kind: output.kind,
-        draftProposal: output.analysis.draftProposal,
-        items: output.items.map((item) => this.pick(item, ['name', 'sku', 'requestedQuantity', 'unitPrice', 'currency', 'availableQuantity', 'insufficientStock'])),
-        ...(output.approval ? { requiresUserApproval: true, expiresAt: output.approval.expiresAt } : {}),
-      };
-    }
-    if (output.kind === 'orders' && output.analysis && grants.includes('orders.read')) {
-      const shown = output.completeness?.nextCursor !== undefined ? output.items : output.items.slice(0, 20);
-      return {
-        kind: 'orders',
-        columns: ['entityRef', 'orderNumber', 'status', 'createdAt', 'currency', 'totalAmount'],
-        rows: shown.map((item) => [
-          typeof item.id === 'string' ? refs.get(item.id) ?? null : null,
-          item.orderNumber, item.status, item.createdAt, item.currency, item.totalAmount,
-        ]),
-        listedCount: shown.length,
-        loadedCount: output.items.length,
-        matchedCount: output.totalCount,
-        sourceComplete: output.completeness?.isComplete === true,
-        statusFilter: output.completeness?.appliedFilters.status ?? null,
-        completeness: output.completeness,
-        analysis: this.compactOrderAnalysis(output.analysis),
-      };
-    }
-    const preview = output.completeness?.nextCursor !== undefined ? output.items : output.items.slice(0, output.analysis ? 2 : 8);
-    const items = preview.map((source) => {
-      if (output.kind === 'products' || output.kind === 'product') {
-        return {
-          ...(typeof source.id === 'string' && refs.has(source.id) ? { entityRef: refs.get(source.id) } : {}),
-          ...this.pick(source, ['name', 'sku', 'brand', 'category', 'currency', 'isActive', ...(grants.includes('pricing.read') ? ['price', 'priceType'] : []), ...(grants.includes('inventory.read') ? ['quantity', 'stockObservedAt'] : [])]),
-        };
-      }
-      if (output.kind === 'clients') {
-        return {
-          ...(typeof source.id === 'string' && refs.has(source.id) ? { entityRef: refs.get(source.id) } : {}),
-          ...this.pick(source, ['name', 'companyName', 'type', 'isActive']),
-        };
-      }
-      if (output.kind === 'orders') {
-        return {
-          ...(typeof source.id === 'string' && refs.has(source.id) ? { entityRef: refs.get(source.id) } : {}),
-          ...this.pick(source, ['orderNumber', 'status', 'createdAt', 'currency', ...(grants.includes('orders.read') ? ['subtotal', 'discountAmount', 'totalAmount', 'invoiceAvailable'] : [])]),
-          ...(!output.completeness && 'internalNotes' in source ? { hasInternalNotes: typeof source.internalNotes === 'string' && Boolean(source.internalNotes.trim()) } : {}),
-          items: !output.completeness && !output.analysis && Array.isArray(source.items) ? source.items.map(line => {
-            if (!line || typeof line !== 'object') return {};
-            const fields = line as Record<string, unknown>;
-            const productRef = typeof fields.productId === 'string' ? refs.get(fields.productId) : undefined;
-            return {
-              ...(productRef ? { productRef } : {}),
-              ...this.pick(fields, ['productName', 'sku', 'quantity', ...(grants.includes('orders.read') ? ['unitPrice', 'lineTotal'] : [])]),
-            };
-          }) : [],
-        };
-      }
-      return { ...(grants.includes('inventory.read') ? this.pick(source, ['quantity', 'observedAt']) : {}), ...(grants.includes('products.read') && source.product && typeof source.product === 'object' ? { product: this.pick(source.product as Record<string, unknown>, ['name', 'sku', 'isActive']) } : {}) };
-    });
-    const completeness = output.completeness;
-    const appliedFilters = completeness?.appliedFilters;
-    const safeFilters = appliedFilters && Object.fromEntries(
-      Object.entries(appliedFilters).filter(([field]) => !field.endsWith('Id')),
-    );
-    const columns = items.length > 20 ? [...new Set(items.flatMap(Object.keys))] : [];
-    return {
-      kind: output.kind,
-      ...(columns.length ? { columns, rows: items.map((item) => columns.map((field) => (item as Record<string, unknown>)[field] ?? null)) } : { items }),
-      ...(output.analysis && grants.includes('orders.read') ? { analysis: this.compactOrderAnalysis(output.analysis) } : {}),
-      ...(preview.length < output.items.length ? { itemPreviewCount: preview.length, loadedItemCount: output.items.length } : {}),
-      ...(output.totalCount !== undefined ? { totalCount: output.totalCount } : {}),
-      ...(completeness ? { completeness: { ...completeness, appliedFilters: safeFilters } } : {}),
-    };
-  }
-
-  private pick(source: Record<string, unknown>, fields: string[]) {
-    return Object.fromEntries(fields.flatMap((field) => {
-      if (!(field in source)) return [];
-      const value = source[field];
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const record = value as Record<string, unknown>;
-        return [[field, Object.fromEntries(['name', 'sku'].flatMap((key) => key in record ? [[key, record[key]]] : []))]];
-      }
-      if (typeof value === 'string') return [[field, value.slice(0, 500)]];
-      return [[field, value]];
-    }));
-  }
-
-  private compactOrderAnalysis(analysis: Record<string, unknown>) {
-    const products = Array.isArray(analysis.products) ? analysis.products : [];
-    return {
-      ...this.pick(analysis, ['basis', 'isComplete', 'completedOrderCount', 'lastCompletedOrderAt', 'lastOrderAt', 'completedTotals', 'orderTotals', 'orderCount', 'ordersByStatus', 'limitation']),
-      period: analysis.period,
-      productCount: analysis.productCount ?? products.length,
-      productPreviewComplete: analysis.productPreviewComplete !== false && products.length <= 12,
-      productPreview: products.slice(0, 12).map((product) => this.pick(product as Record<string, unknown>, [
-        'productName', 'sku', 'quantity', 'completedOrderCount', 'lastPurchaseAt', 'totalsByCurrency', 'repeatedPurchase',
-      ])),
-      ...(analysis.comparison ? { comparison: analysis.comparison } : {}),
-    };
   }
 
   private parseArguments(argumentsJson: string): Record<string, unknown> {
