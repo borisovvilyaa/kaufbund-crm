@@ -1,0 +1,21 @@
+FROM node:26-bookworm-slim AS build
+
+WORKDIR /app/admin
+COPY admin/package.json admin/package-lock.json ./
+RUN npm ci --include=dev
+COPY admin/ ./
+ENV NUXT_PUBLIC_API_BASE=/api
+RUN npm run build
+
+FROM node:26-bookworm-slim AS runtime
+
+WORKDIR /app/admin
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    NITRO_HOST=0.0.0.0 \
+    PORT=35898 \
+    NITRO_PORT=35898
+COPY --from=build --chown=node:node /app/admin/.output ./.output
+USER node
+EXPOSE 35898
+CMD ["node", ".output/server/index.mjs"]

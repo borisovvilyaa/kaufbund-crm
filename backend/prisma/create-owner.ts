@@ -2,7 +2,7 @@
  * Secure CLI to create the first OWNER.
  * Usage:
  *   OWNER_EMAIL=owner@example.com OWNER_PASSWORD='...' OWNER_FIRST_NAME=Ada OWNER_LAST_NAME=Lovelace \
- *     npx tsx prisma/create-owner.ts
+ *     npm run create-owner
  *
  * Password must be provided via env — never hardcoded for production.
  */

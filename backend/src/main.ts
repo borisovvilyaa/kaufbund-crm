@@ -25,6 +25,7 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   const prefix = config.get<string>('apiPrefix', 'api');
   const port = config.get<number>('port', 3000);
+  const host = config.get<string>('host', '127.0.0.1');
   const bodyLimit = config.get<string>('bodyLimit', '1mb');
   const corsOrigins = config.get<string[]>('corsOrigins', ['*']);
   const isProduction = config.get<string>('nodeEnv') === 'production';
@@ -101,7 +102,7 @@ async function bootstrap() {
   }
 
   app.enableShutdownHooks();
-  await app.listen(port, '127.0.0.1');
+  await app.listen(port, host);
   console.log(`API listening on http://localhost:${port}/${prefix}`);
   if (!isProduction)
     console.log(`Swagger: http://localhost:${port}/${prefix}/docs`);

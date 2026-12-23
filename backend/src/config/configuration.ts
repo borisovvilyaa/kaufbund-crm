@@ -3,6 +3,7 @@ export default () => {
   return {
     nodeEnv,
     port: parseInt(process.env.PORT ?? '3000', 10),
+    host: process.env.HOST ?? '127.0.0.1',
     apiPrefix: process.env.API_PREFIX ?? 'api',
     ollama: {
       baseUrl: process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434',
