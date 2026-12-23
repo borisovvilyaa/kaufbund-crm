@@ -1,5 +1,7 @@
 # Kaufbund CRM
 
+[![CI](https://github.com/borisovvilyaa/kaufbund-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/borisovvilyaa/kaufbund-crm/actions/workflows/ci.yml)
+
 **Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma · OpenAI Agents SDK**
 
 **Portfolio project · Noncommercial use.** Kaufbund CRM is not for sale. The project's original code is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal study and noncommercial use are allowed; commercial use requires separate permission. Third-party dependencies remain under their own licenses.

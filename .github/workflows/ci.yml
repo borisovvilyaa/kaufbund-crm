@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm run prisma:generate
+        working-directory: backend
+      - run: ./node_modules/.bin/tsc -p tsconfig.build.json --noEmit
+        working-directory: backend
+      - run: npm run lint
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+        working-directory: admin
+      - name: Type-check Nuxt application
+        working-directory: admin
+        run: |
+          for target in app server shared node; do
+            ./node_modules/.bin/vue-tsc --noEmit -p ".nuxt/tsconfig.${target}.json"
+          done
+      - run: npm run build
+        working-directory: admin
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: kaufbund
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kaufbund"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/kaufbund?schema=public
+      NODE_ENV: test
+      JWT_SECRET: ci-only-session-secret-never-used-outside-tests-2026
+      HOST: 127.0.0.1
+      PORT: 35897
+      CORS_ORIGINS: http://127.0.0.1:35898
+      AI_PLATFORM_V2_ENABLED: "false"
+      AI_PLATFORM_V2_PRODUCTION_ALLOWED: "false"
+      AI_V2_OPENAI_BUSINESS_DATA_ENABLED: "false"
+      NUXT_PUBLIC_API_BASE: /api
+      NUXT_API_INTERNAL_BASE: http://127.0.0.1:35897/api
+      E2E_OWNER_EMAIL: e2e-owner@example.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            admin/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: admin
+      - run: npm run prisma:generate
+        working-directory: backend
+      - run: npm run prisma:deploy
+        working-directory: backend
+      - run: npm run prisma:seed
+        working-directory: backend
+      - name: Generate the temporary E2E owner password
+        run: |
+          node --input-type=module -e 'import { randomBytes } from "node:crypto"; import { appendFileSync } from "node:fs"; const password = randomBytes(24).toString("base64url"); appendFileSync(process.env.GITHUB_ENV, `OWNER_PASSWORD=${password}\nE2E_OWNER_PASSWORD=${password}\n`);'
+      - name: Create the temporary E2E owner
+        working-directory: backend
+        env:
+          OWNER_EMAIL: e2e-owner@example.test
+          OWNER_FIRST_NAME: E2E
+          OWNER_LAST_NAME: Owner
+        run: npm run create-owner
+      - run: npm run demo
+        working-directory: backend
+      - name: Install Chromium
+        working-directory: admin
+        run: npm exec -- playwright install --with-deps chromium
+      - name: Start API
+        working-directory: backend
+        run: |
+          npm run start:dev > "$RUNNER_TEMP/kaufbund-api.log" 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:35897/api/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/kaufbund-api.log"
+          exit 1
+      - name: Start admin
+        working-directory: admin
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 35898 > "$RUNNER_TEMP/kaufbund-admin.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:35898/login >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/kaufbund-admin.log"
+          exit 1
+      - run: npm run e2e
+        working-directory: admin
+      - name: Upload Playwright trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: admin/test-results/
+          if-no-files-found: ignore
