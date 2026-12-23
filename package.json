@@ -5,6 +5,7 @@
   "scripts": {
     "test": "npm --prefix backend test",
     "setup": "node local.mjs setup",
+    "demo": "node local.mjs demo",
     "start": "node local.mjs start",
     "owner": "npm --prefix backend run create-owner"
   },

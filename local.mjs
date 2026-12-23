@@ -87,4 +87,20 @@ if (mode === 'setup') {
       if (code) process.exitCode = code;
       stop();
     });
+} else if (mode === 'demo') {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('The demo seed refuses to run when NODE_ENV is production.');
+  }
+  if (!existsSync(envFile)) throw new Error('Run npm run setup first.');
+  const config = parseEnv(readFileSync(envFile, 'utf8'));
+  if (!config.DATABASE_URL) throw new Error('DATABASE_URL is missing from backend/.env.');
+  const database = new URL(config.DATABASE_URL);
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(database.hostname)) {
+    throw new Error('The local demo command only supports a localhost database.');
+  }
+  if (process.env.DATABASE_URL && process.env.DATABASE_URL !== config.DATABASE_URL) {
+    throw new Error('DATABASE_URL conflicts with backend/.env');
+  }
+  process.env.DATABASE_URL = config.DATABASE_URL;
+  npm('backend', 'run', 'demo');
 }
