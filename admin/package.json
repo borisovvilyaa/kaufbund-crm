@@ -1,5 +1,6 @@
 {
   "name": "admin",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,6 +10,9 @@
     "preview": "nuxt preview",
     "e2e": "playwright test",
     "postinstall": "nuxt prepare"
+  },
+  "engines": {
+    "node": ">=24.15.0"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",

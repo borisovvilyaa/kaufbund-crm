@@ -30,6 +30,18 @@ async function bootstrap() {
   const corsOrigins = config.get<string[]>('corsOrigins', ['*']);
   const isProduction = config.get<string>('nodeEnv') === 'production';
   const jwtSecret = config.getOrThrow<string>('jwt.secret');
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    `img-src 'self' data: blob:${isProduction ? '' : ' http:'} https:`,
+    "style-src 'self' 'unsafe-inline' https:",
+    `script-src 'self'${isProduction ? '' : " 'unsafe-inline'"}`,
+    "font-src 'self' data: https:",
+    "connect-src 'self'",
+  ].join('; ');
 
   if (
     isProduction &&
@@ -47,6 +59,10 @@ async function bootstrap() {
   app.setGlobalPrefix(prefix);
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('X-Request-Id', randomUUID());
+    response.setHeader('Content-Security-Policy', contentSecurityPolicy);
+    response.setHeader('X-Frame-Options', 'DENY');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
   app.useBodyParser('json', { limit: bodyLimit });

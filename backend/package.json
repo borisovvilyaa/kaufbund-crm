@@ -1,10 +1,10 @@
 {
-  "name": "store-backend",
+  "name": "kaufbund-backend",
   "version": "1.0.0",
-  "description": "Store management backend (NestJS + Prisma + PostgreSQL)",
+  "description": "Kaufbund CRM API for wholesale customers, orders, inventory and AI tools",
   "author": "",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "build": "nest build",
@@ -58,7 +58,6 @@
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
-    "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
@@ -87,6 +86,9 @@
     "prisma@6.19.3": true,
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true
+  },
+  "engines": {
+    "node": ">=24.15.0"
   },
   "overrides": {
     "undici": "6.29.1",

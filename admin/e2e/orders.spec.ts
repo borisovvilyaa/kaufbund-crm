@@ -5,7 +5,27 @@ test('creates and confirms a business order, then deducts stock', async ({ page 
   const password = process.env.E2E_OWNER_PASSWORD
   if (!email || !password) throw new Error('Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD')
 
-  await page.goto('/login')
+  const loginResponse = await page.goto('/login')
+  const pageHeaders = loginResponse?.headers() ?? {}
+  expect(pageHeaders['content-security-policy']).toContain("default-src 'self'")
+  expect(pageHeaders['x-frame-options']).toBe('DENY')
+  expect(pageHeaders['x-content-type-options']).toBe('nosniff')
+  expect(pageHeaders['referrer-policy']).toBe('strict-origin-when-cross-origin')
+
+  const apiHeaders = await page.evaluate(async () => {
+    const response = await fetch('/api/health')
+    return {
+      csp: response.headers.get('content-security-policy'),
+      frame: response.headers.get('x-frame-options'),
+      contentType: response.headers.get('x-content-type-options'),
+      referrer: response.headers.get('referrer-policy'),
+    }
+  })
+  expect(apiHeaders.csp).toContain("default-src 'self'")
+  expect(apiHeaders.frame).toBe('DENY')
+  expect(apiHeaders.contentType).toBe('nosniff')
+  expect(apiHeaders.referrer).toBe('strict-origin-when-cross-origin')
+
   await page.getByLabel('Email').fill(email)
   await page.locator('#password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()

@@ -1,6 +1,7 @@
 {
   "name": "kaufbund-crm",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "test": "npm --prefix backend test",
@@ -11,6 +12,6 @@
     "owner": "npm --prefix backend run create-owner"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.15.0"
   }
 }
