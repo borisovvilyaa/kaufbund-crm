@@ -8,7 +8,15 @@
 
 Kaufbund is a wholesale CRM for the people who take repeat orders, check inventory and manage customer accounts. A sales rep can look up a buyer’s last purchase, check what is available today and prepare a new order. The optional AI assistant works with those same records through tools defined by the backend.
 
-[Product tour](#product-tour) · [AI tools](#how-the-assistant-works) · [Local installation](#local-installation) · [Architecture](#architecture) · [Source guide](#source-guide)
+[Technical decisions](#technical-decisions) · [Product tour](#product-tour) · [AI tools](#how-the-assistant-works) · [Local setup](#local-installation) · [Architecture](#architecture) · [Source guide](#source-guide)
+
+## Technical decisions
+
+- **The server calculates order prices and totals.** The UI sends customer, product and quantity selections; the API resolves the business price and stores the calculated amount in the order.
+- **AI writes go through a review step.** A proposal does not change order history. On approval, the backend checks current permissions and recalculates the preview before it creates the draft order. Stock is deducted when the order is confirmed.
+- **Every AI tool call checks access at runtime.** The executor validates tool arguments and reads the staff member’s current grants before dispatching a handler.
+
+**Author contribution — TODO:** Add a short, first-person description of the parts you implemented.
 
 ![Kaufbund overview with order queues, recent customers and stock alerts](docs/screens/dashboard.png)
 
@@ -28,15 +36,15 @@ The screenshots come from a local workspace with 12 fictional buyers, 12 product
 
 > Studio Alba needs 60 bags of Espresso Roma. Do we have enough?
 
-This is the staged request from the BeatSync demo. The animation uses its demo data: 86 bags in stock, a price of $18 per bag, a $1,080 total and order **#010488**. It is an explainer render, not a live CRM session.
+The animation shows a staged example using the same figures as the demo dataset: 86 bags in stock, a business price of $18 per bag and a $1,080 proposal for 60 bags. It is an explainer render; it does not show a live CRM session.
 
 ### One possible tool path
 
 The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. For this request, one possible path is to find the customer and product, check live inventory and prepare a server-calculated order preview.
 
-![Full Kaufbund BeatSync animation, from the Studio Alba stock check through order confirmation and invoice](docs/screens/ai-tool-flow.gif)
+![Animated example of the assistant checking Studio Alba's stock request, preparing a 60-bag proposal and showing an invoice](docs/screens/ai-tool-flow.gif)
 
-`search_clients` and `search_products` resolve names to CRM records. `get_inventory` reads current stock. `prepare_draft_order` then checks the active business customer, product availability and business price, and calculates the order total on the server. It prepares a proposal; the rep must approve it before the CRM order is created. Stock is not reserved by the preview. After approval, the CRM can create the order and invoice shown in the demo.
+`search_clients` and `search_products` resolve names to CRM records. `get_inventory` reads current stock. `prepare_draft_order` checks the active business customer, product availability and business price, then calculates the order total on the server. This call prepares a proposal; the rep must approve it before the CRM creates a draft order. The preview does not reserve stock. Stock changes when the order moves from `DRAFT` to `CONFIRMED`.
 
 For quote-only work, the separate [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up can revise that proposal without changing order history or creating an order.
 
@@ -44,7 +52,7 @@ For quote-only work, the separate [commercial proposal tool](backend/src/ai-plat
 
 ![AI administration showing tool versions, risk levels, required permissions and allowed output fields](docs/screens/ai-admin.png)
 
-The local database contained **57 enabled tool definitions** when these screenshots were taken. Each user gets a narrower selection based on permissions and runtime settings.
+Enabled tool definitions are stored in the database. The tool executor narrows the available calls using the current user's permissions and runtime settings.
 
 - **Tool registration.** The [registry](backend/src/ai-platform/tools/ai-tool-registry.service.ts) pairs enabled database definitions with handlers implemented in TypeScript. The [SDK runner](backend/src/ai-platform/orchestration/ai-sdk-runner.ts) handles model turns and tool calls.
 - **Access checks.** The [executor](backend/src/ai-platform/tools/ai-tool-executor.service.ts) validates arguments and reads current grants for each call. Checking stock and adjusting stock require different permissions. A run-specific key helps identify repeated calls during retries.
@@ -52,48 +60,89 @@ The local database contained **57 enabled tool definitions** when these screensh
 - **Large results.** [Checkpoints](backend/src/ai-platform/orchestration/ai-dataset-checkpoints.ts) let the assistant resume a paginated query. A changed permission set invalidates the continuation. [Order aggregates](backend/src/orders/order-dataset-analytics.ts) distinguish full totals from a partial product list.
 - **Review and recovery.** The [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) checks permissions again. For edits with a calculated preview, it recomputes the result and requests a fresh proposal if prices or records changed. The [task worker](backend/src/ai-platform/tasks/ai-task-worker.service.ts) can reclaim an expired lease after an interruption.
 
-**Local defaults.** The AI workspace requires explicit `ai.use` access. Administration requires `ai.manage`. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both. Platform enablement, the budget policy, the emergency stop and provider data sharing are separate controls. The screenshots use a local test account with explicit grants and no external model connection.
+**Local defaults.** The AI workspace requires explicit `ai.use` access. Administration requires `ai.manage`. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both. Platform enablement, the budget policy, the emergency stop and provider data sharing are separate controls. The Docker Compose example leaves AI V2 and provider access disabled.
 
 ## Local installation
 
-Use Node.js 24.15+ or 26, npm, Git and a fresh local PostgreSQL database. The commands below use Bash or Zsh. No provider account is needed for core CRM features.
+Use Node.js 24.15+ or 26, npm, Git and Docker Compose. The commands below use Bash or Zsh. The core CRM does not need a model provider or S3 account.
 
 ```sh
 git clone https://github.com/borisovvilyaa/kaufbund-crm.git
 cd kaufbund-crm
 ```
 
-**1. Prepare PostgreSQL.** If you already have a local database, set `DATABASE_URL` to its connection URL. Otherwise start a dedicated database with Docker and a randomly generated password.
+### Docker Compose
 
 ```sh
-DB_PASSWORD=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
-docker run -d --name kaufbund-postgres -p 127.0.0.1:55439:5432 \
-  -e POSTGRES_DB=kaufbund -e POSTGRES_PASSWORD="$DB_PASSWORD" \
-  -v kaufbund-data:/var/lib/postgresql/data postgres:17
-export DATABASE_URL="postgresql://postgres:$DB_PASSWORD@127.0.0.1:55439/kaufbund"
+cp .env.example .env
 ```
 
-**2. Build the CRM.** Once PostgreSQL is ready, run the setup from the repository root.
+Generate two independent values with `openssl rand -hex 32` and `openssl rand -hex 48`, then set them as `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. Compose explains which value is missing if either is blank. Then start the database, API and admin UI:
+
+```sh
+docker compose up --build -d
+```
+
+The services bind only to `127.0.0.1`: the UI is at [http://127.0.0.1:35898](http://127.0.0.1:35898), and the API health endpoint is at [http://127.0.0.1:35897/api/health](http://127.0.0.1:35897/api/health). The API applies migrations and seeds base roles and permissions when it starts. PostgreSQL is available only inside the Compose network.
+
+Create an owner once and keep the generated password for sign-in and E2E tests:
+
+```sh
+OWNER_PASSWORD=$(openssl rand -hex 24)
+docker compose exec -T \
+  -e OWNER_EMAIL=owner@example.com \
+  -e OWNER_PASSWORD="$OWNER_PASSWORD" \
+  -e OWNER_FIRST_NAME=Owner \
+  -e OWNER_LAST_NAME=Admin \
+  api npm run create-owner
+```
+
+Load the deterministic fictional customers, products and order history:
+
+```sh
+docker compose exec -T \
+  -e NODE_ENV=development \
+  -e ALLOW_DOCKER_DATABASE_HOST=true \
+  api npm run demo
+```
+
+The demo command is safe to repeat and only refreshes its own generated demo records. Open the UI and sign in with `owner@example.com`. Stop the local stack with `docker compose down`; its PostgreSQL volume is kept for the next run. The API explorer is enabled in the direct local development setup below; the Compose API runs in production mode and does not expose Swagger.
+
+### Direct local development
+
+Use a fresh local PostgreSQL database, set `DATABASE_URL` to its connection URL and run setup from the repository root:
 
 ```sh
 npm run setup
 ```
 
-Setup installs both locked dependency trees, builds the API and UI, applies migrations and seeds categories, roles and permissions. It saves the local connection URL and a new session secret in the ignored file `backend/.env`. Keep that file private.
+Setup installs both locked dependency trees, builds the API and UI, applies migrations and seeds categories, roles and permissions. It stores `DATABASE_URL` and a generated session secret in the ignored file `backend/.env`.
 
-**3. Create the first owner.** Save the generated password in your password manager. Run this step once.
+Create an owner, load the demo data and start the apps:
 
 ```sh
-OWNER_PASSWORD=$(node -p "require('node:crypto').randomBytes(18).toString('hex')")
+OWNER_PASSWORD=$(openssl rand -hex 24)
 OWNER_EMAIL=owner@example.com OWNER_PASSWORD="$OWNER_PASSWORD" npm run owner
-printf 'Local owner password: %s\n' "$OWNER_PASSWORD"
-unset OWNER_PASSWORD DB_PASSWORD DATABASE_URL
+npm run demo
 npm start
 ```
 
-Open [the staff workspace](http://127.0.0.1:35898) and sign in as `owner@example.com`. Create a customer, add a product and open **Orders → New order**. The [API explorer](http://127.0.0.1:35897/api/docs) runs separately.
+Open the UI at [http://127.0.0.1:35898](http://127.0.0.1:35898). The API explorer is at [http://127.0.0.1:35897/api/docs](http://127.0.0.1:35897/api/docs).
 
-Stop both processes with Ctrl+C. For a later session, start your database again (`docker start kaufbund-postgres` for the Docker example), then run `npm start`. Run `npm test` after setup to execute the focused examples and backend unit tests.
+### End-to-end test
+
+Start the Compose stack and create an owner first, or start the direct local setup. Install Chromium once, then provide that owner's credentials:
+
+```sh
+cd admin
+npm exec -- playwright install chromium
+cd ..
+E2E_OWNER_EMAIL=owner@example.com E2E_OWNER_PASSWORD="$OWNER_PASSWORD" npm run e2e
+```
+
+The scenario signs in, creates a two-bag Espresso Roma order for Studio Alba, confirms it, checks the server-calculated `$36.00` total and verifies that stock drops by two. `npm run e2e` expects the API and UI to be running on the documented local ports.
+
+Run the backend unit tests at the repository root with `npm test`.
 
 ## Architecture
 
