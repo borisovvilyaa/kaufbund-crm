@@ -140,7 +140,7 @@ sequenceDiagram
 | [Database schema](backend/prisma/schema.prisma) | Relations between customers, products, staff and orders |
 | [AI orchestration](backend/src/ai-platform/orchestration/ai-orchestrator.service.ts) | Task execution and tool selection |
 | [Approval preview](admin/app/components/AiApprovalPreview.vue) and [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) | How a proposed change moves from review to execution |
-| [Standalone examples](ai/crm.test.ts) | Resume a query and decode streamed text with Node's test runner |
+| [AI checkpoint tests](backend/src/ai-platform/orchestration/ai-dataset-checkpoints.spec.ts) | Resume paginated CRM queries under the original permission grants |
 
 The local edition includes the staff application and its backend. The storefront, production infrastructure, private data and deployment workflows are outside this repository.
 

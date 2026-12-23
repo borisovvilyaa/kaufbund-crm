@@ -2,12 +2,12 @@ import { answerPrefix } from './ai-live-text.js';
 it('decodes only complete visible string fragments', () => {
   const body = JSON.stringify({
     status: 'answer',
-    text: 'Hi\n"world"',
+    text: 'Order "A"\n📦',
     workspaceAction: { body: 'private' },
   });
   for (let i = 0; i < body.length; i++)
-    expect('Hi\n"world"'.startsWith(answerPrefix(body.slice(0, i)))).toBe(true);
-  expect(answerPrefix(body)).toBe('Hi\n"world"');
+    expect('Order "A"\n📦'.startsWith(answerPrefix(body.slice(0, i)))).toBe(true);
+  expect(answerPrefix(body)).toBe('Order "A"\n📦');
   expect(answerPrefix('{"status":"answer","text":"ok\\u004')).toBe('ok');
   expect(answerPrefix('{"arguments":{"text":"hidden"}}')).toBe('');
 });
