@@ -8,5 +8,7 @@ dist/
 .data/
 *.log
 coverage/
+admin/test-results/
+admin/playwright-report/
 .DS_Store
 .local/
