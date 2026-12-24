@@ -16,7 +16,7 @@ Kaufbund is a wholesale CRM for the people who take repeat orders, check invento
 - **AI writes go through a review step.** A proposal does not change order history. On approval, the backend checks current permissions and recalculates the preview before it creates the draft order. Stock is deducted when the order is confirmed.
 - **Every AI tool call checks access at runtime.** The executor validates tool arguments and reads the staff member’s current grants before dispatching a handler.
 
-**Author contribution — TODO:** Add a short, first-person description of the parts you implemented.
+**Author contribution:** I am the sole developer of Kaufbund CRM. I designed and built the entire application, from the Nuxt/Vue frontend and NestJS API to the PostgreSQL data model and business logic. I also implemented the AI assistant with the OpenAI Agents SDK, including tool orchestration, agent delegation, runtime permission checks, human approval workflows, and automated testing and CI.
 
 ![Kaufbund overview with order queues, recent customers and stock alerts](docs/screens/dashboard.png)
 
