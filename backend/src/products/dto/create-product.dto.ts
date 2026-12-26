@@ -58,6 +58,11 @@ export class CreateProductDto {
   @IsNumberString()
   businessPrice!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: '2.50' })
+  @IsOptional()
+  @Matches(/^\d{1,10}(?:\.\d{1,2})?$/)
+  purchasePrice?: string | null;
+
   @ApiPropertyOptional({ example: 'USD' })
   @IsOptional()
   @Matches(/^[A-Z]{3}$/)

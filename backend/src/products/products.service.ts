@@ -50,7 +50,7 @@ export class ProductsService {
     private readonly storage: StorageService,
   ) {}
 
-  async create(dto: CreateProductDto, actorId: string) {
+  async create(dto: CreateProductDto, actorId: string, showCost = false) {
     const slug = dto.slug ? slugify(dto.slug) : slugify(dto.name);
     await this.ensureUniqueSlug(slug);
     const sku = dto.sku?.trim() ? dto.sku.trim() : await this.nextSku();
@@ -84,6 +84,7 @@ export class ProductsService {
           categoryId: dto.categoryId ?? null,
           retailPrice: retail.toFixed(2),
           businessPrice: business.toFixed(2),
+          purchasePrice: dto.purchasePrice ?? null,
           currency,
           unit: dto.unit ?? 'pcs',
           weightGrams: dto.weightGrams ?? null,
@@ -93,6 +94,7 @@ export class ProductsService {
             create: { quantity: initialQty },
           },
         },
+        omit: { purchasePrice: !showCost },
         include: PRODUCT_LIST_INCLUDE,
       });
 
@@ -128,7 +130,7 @@ export class ProductsService {
     return this.withMainImage(product);
   }
 
-  async findAll(query: ProductQueryDto) {
+  async findAll(query: ProductQueryDto, showCost = false) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const where: Prisma.ProductWhereInput = {};
@@ -205,6 +207,7 @@ export class ProductsService {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: [{ [sortBy]: sortOrder }, { id: 'asc' }],
+        omit: { purchasePrice: !showCost },
         include: PRODUCT_LIST_INCLUDE,
       }),
     ]);
@@ -339,8 +342,9 @@ export class ProductsService {
     return products.map(product => this.withMainImage(product));
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, showCost = false) {
     const product = await this.prisma.product.findUnique({
+      omit: { purchasePrice: !showCost },
       where: { id },
       include: PRODUCT_LIST_INCLUDE,
     });
@@ -350,8 +354,8 @@ export class ProductsService {
     return this.withMainImage(product);
   }
 
-  async update(id: string, dto: UpdateProductDto, actorId: string) {
-    const existing = await this.findOne(id);
+  async update(id: string, dto: UpdateProductDto, actorId: string, showCost = false) {
+    const existing = await this.findOne(id, true);
 
     if (dto.sku && dto.sku !== existing.sku) {
       await this.ensureUniqueSku(dto.sku);
@@ -395,6 +399,7 @@ export class ProductsService {
       categoryId: dto.categoryId,
       retailPrice,
       businessPrice,
+      purchasePrice: dto.purchasePrice,
       currency: dto.currency?.toUpperCase(),
       unit: dto.unit,
       weightGrams: dto.weightGrams,
@@ -414,7 +419,7 @@ export class ProductsService {
       const after = normalizedValues[field];
       const canonical = (value: unknown) => {
         if (value == null) return null;
-        if (field === 'retailPrice' || field === 'businessPrice') {
+        if (field === 'retailPrice' || field === 'businessPrice' || field === 'purchasePrice') {
           const amount = Number(value);
           return Number.isFinite(amount) ? amount.toFixed(2) : String(value);
         }
@@ -429,7 +434,7 @@ export class ProductsService {
       throw new NotFoundException('Inventory record not found for product');
     }
     if (!changedFields.length && !inventoryChanged) {
-      return existing;
+      return showCost ? existing : this.findOne(id);
     }
 
     const productData = Object.fromEntries(
@@ -471,6 +476,7 @@ export class ProductsService {
       }
       return tx.product.findUniqueOrThrow({
         where: { id },
+        omit: { purchasePrice: !showCost },
         include: PRODUCT_LIST_INCLUDE,
       });
     });
@@ -504,7 +510,7 @@ export class ProductsService {
           [
             ...changedFields,
             ...(inventoryChanged ? ['inventoryQuantity'] : []),
-          ].map((field) => {
+          ].filter(field => field !== 'purchasePrice').map((field) => {
             const before =
               field === 'inventoryQuantity'
                 ? existing.inventory?.quantity

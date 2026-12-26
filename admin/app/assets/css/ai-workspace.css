@@ -47,15 +47,6 @@
   --admin-border:var(--border);
   --admin-border-strong:var(--border-strong);
 }
-.ai-workspace-page.is-entering .ai-page-header,
-.ai-workspace-page.is-entering .ai-workspace-shell{
-  animation:ai-enter var(--ai-motion-enter) var(--ai-ease-out) backwards;
-}
-.ai-workspace-page.is-entering .ai-workspace-shell{animation-delay:40ms}
-@keyframes ai-enter{
-  from{opacity:0;transform:translateY(8px)}
-  to{opacity:1;transform:none}
-}
 .ai-page-header,.ai-page-actions{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
 }
@@ -578,8 +569,6 @@
 }
 
 @media(prefers-reduced-motion:reduce){
-  .ai-workspace-page.is-entering .ai-page-header,
-  .ai-workspace-page.is-entering .ai-workspace-shell,
   .ai-welcome-mark,.ai-welcome-title,.ai-welcome-copy,.ai-suggestion-card,
   .ai-workspace-page .message-row{animation:none}
   .ai-suggestion-card:hover,.ai-suggestion-card:active{transform:none}
@@ -1382,3 +1371,13 @@
 .proposal-details summary { cursor: pointer; color: var(--admin-ink-soft); }
 .proposal-details .approval-preview { padding-top: 12px; }
 .composer-notice { max-width: 800px; margin: 0 auto 8px; color: var(--admin-ink-soft); font-size: 11px; }
+
+.ai-composer-toolbar .file-picker { flex: 1; }
+@media (max-width: 560px) {
+  .ai-composer-toolbar .ai-composer-meta { display: none; }
+}
+@media (max-height: 500px) {
+  .ai-composer-area .ai-composer-hint { display: none; }
+  .ai-composer-area { padding-block: 4px; }
+  .ai-composer { padding-block: 5px; gap: 2px; }
+}

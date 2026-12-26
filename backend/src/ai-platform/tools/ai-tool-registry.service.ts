@@ -1,3 +1,4 @@
+import { readAttachment } from './ai-read-attachment.js';
 import { Injectable, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AiBusinessToolsService } from './ai-business-tools.service.js';
@@ -19,6 +20,7 @@ export class AiToolRegistryService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    this.register(readAttachment(this.prisma));
     if (this.proposals) this.register(this.proposals.handler());
     if (this.workingObjects) this.register(this.workingObjects.handler());
     for (const handler of this.crm?.createHandlers() ?? []) this.register(handler);

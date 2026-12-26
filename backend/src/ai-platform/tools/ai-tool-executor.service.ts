@@ -1,3 +1,4 @@
+import { packageGrams } from '../../products/product-weight.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -71,7 +72,7 @@ export class AiToolExecutorService {
       (await this.runtimeSettings?.get())?.confirmationPolicy === 'writes_disabled'
     )) throw new ServiceUnavailableException('AI_WRITE_TOOL_DISABLED');
     if (args.delegation && (
-      !args.delegation.toolNames.includes(args.name) ||
+      args.name === 'read_attachment' || !args.delegation.toolNames.includes(args.name) ||
       (definition.risk !== 'READ' && !(args.name === 'working_objects' && handler.executionMode === 'CONVERSATION_STATE'))
     )) throw new ForbiddenException('AI delegated tool is outside its scope');
     if (!args.name.startsWith('crm_')) assertJsonSchema(args.input, handler.inputSchema, 'Tool input');
@@ -79,6 +80,13 @@ export class AiToolExecutorService {
     const previewItems = confirmedWrite
       ? (Array.isArray(input.items) ? input.items as AiToolInput[] : [input])
       : [];
+    if (args.name === 'crm_create_products') {
+      for (const row of previewItems) {
+        if (row.weightGrams != null || typeof row.name !== 'string') continue;
+        const grams = packageGrams(row.name);
+        if (grams) row.weightGrams = grams;
+      }
+    }
     const required = new Set<PermissionCode>([
       ...definition.permissions.map(
         ({ permission }) => permission.code as PermissionCode,
@@ -171,7 +179,7 @@ export class AiToolExecutorService {
     try {
       let output: AiToolOutput = confirmedWrite
         ? { kind: args.name === 'append_draft_order_note' ? 'orders' : 'help', items: [], summary: 'CRM changes are pending requester approval.' }
-        : handler.executionMode
+        : handler.executionMode || args.name === 'read_attachment'
           ? await handler.execute(input, args.userId, grants, { runId: args.runId, executionId: execution.id })
           : await handler.execute(input, args.userId, grants);
       assertToolOutput(output, args.name);
@@ -200,7 +208,7 @@ export class AiToolExecutorService {
       assertToolOutput(output, args.name);
       await this.events.append(args.runId, 'tool.completed', {
         tool: args.name,
-        output: confirmedWrite ? { kind: output.kind, summary: output.summary }
+        output: confirmedWrite || args.name === 'read_attachment' ? { kind: output.kind, summary: output.summary }
           : args.name === 'get_order'
             ? { ...output, items: output.items.map(({ internalNotes: _note, ...fields }) => fields) }
             : output,

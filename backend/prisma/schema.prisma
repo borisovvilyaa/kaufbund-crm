@@ -219,6 +219,7 @@ model Product {
   categoryId    String?  @db.Uuid
   retailPrice   Decimal  @db.Decimal(12, 2)
   businessPrice Decimal  @db.Decimal(12, 2)
+  purchasePrice Decimal? @db.Decimal(12, 2)
   currency      String   @db.VarChar(3)
   unit          String   @default("pcs")
   weightGrams   Int?
@@ -447,6 +448,7 @@ model AiV2Conversation {
 }
 
 model AiV2Message {
+  filePages             AiV2FilePage[]
   id                    String   @id @default(uuid()) @db.Uuid
   conversationId        String   @db.Uuid
   runId                 String?  @db.Uuid
@@ -1040,4 +1042,14 @@ model AiDigest {
   history Json @default("[]")
   @@unique([ownerId,kind])
   @@index([enabled,nextAt])
+}
+
+model AiV2FilePage {
+  messageId String @db.Uuid
+  page      Int
+  pages     Int
+  body      String @db.Text
+  message   AiV2Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, page])
 }

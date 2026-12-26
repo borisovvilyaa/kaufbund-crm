@@ -24,7 +24,7 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor() {
-    super({ omit: { order: { adminRequestFingerprint: true, assistantIdempotencyKey: true } } });
+    super({ omit: { product: { purchasePrice: true }, order: { adminRequestFingerprint: true, assistantIdempotencyKey: true } } });
     return new Proxy(this, {
       get(target, key, receiver) {
         const active = businessTransaction.getStore();

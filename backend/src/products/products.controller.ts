@@ -30,6 +30,10 @@ class ProductLookup {
   ids!: string[];
 }
 
+function canReadCost(user: AuthUser) {
+  return hasFullAdminAccess(user.role) || user.permissions.includes(PERMISSIONS.PRICING_READ);
+}
+
 @ApiTags('products')
 @ApiBearerAuth()
 @Controller('products')
@@ -40,14 +44,17 @@ export class ProductsController {
   @RequirePermissions(PERMISSIONS.PRODUCTS_CREATE)
   @ApiOperation({ summary: 'Create product with retail and business prices' })
   create(@Body() dto: CreateProductDto, @CurrentUser() user: AuthUser) {
-    return this.productsService.create(dto, user.id);
+    if (dto.purchasePrice != null && !hasFullAdminAccess(user.role) && !user.permissions.includes(PERMISSIONS.PRICING_UPDATE)) {
+      throw new ForbiddenException('Insufficient permissions to set purchase price');
+    }
+    return this.productsService.create(dto, user.id, canReadCost(user));
   }
 
   @Get()
   @RequirePermissions(PERMISSIONS.PRODUCTS_READ)
   @ApiOperation({ summary: 'List products' })
-  findAll(@Query() query: ProductQueryDto) {
-    return this.productsService.findAll(query);
+  findAll(@Query() query: ProductQueryDto, @CurrentUser() user: AuthUser) {
+    return this.productsService.findAll(query, canReadCost(user));
   }
 
   @Post('lookup')
@@ -59,8 +66,8 @@ export class ProductsController {
   @Get(':id')
   @RequirePermissions(PERMISSIONS.PRODUCTS_READ)
   @ApiOperation({ summary: 'Get product by id' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.productsService.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.productsService.findOne(id, canReadCost(user));
   }
 
   @Patch(':id')
@@ -71,7 +78,7 @@ export class ProductsController {
     @Body() dto: UpdateProductDto,
     @CurrentUser() user: AuthUser,
   ) {
-    if (dto.retailPrice !== undefined || dto.businessPrice !== undefined) {
+    if (dto.retailPrice !== undefined || dto.businessPrice !== undefined || dto.purchasePrice !== undefined) {
       const canPrice =
         hasFullAdminAccess(user.role) ||
         user.permissions.includes(PERMISSIONS.PRICING_UPDATE);
@@ -79,7 +86,7 @@ export class ProductsController {
         throw new ForbiddenException('Insufficient permissions to update prices');
       }
     }
-    return this.productsService.update(id, dto, user.id);
+    return this.productsService.update(id, dto, user.id, canReadCost(user));
   }
 
   @Patch(':id/status')

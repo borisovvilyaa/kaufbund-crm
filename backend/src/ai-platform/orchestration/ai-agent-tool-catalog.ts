@@ -34,7 +34,7 @@ export class AiAgentToolCatalog {
       result.push({
         tool: { type: 'function', name: definition.name, description, parameters: schema, strict: true },
         risk: definition.risk,
-        childSafe: definition.risk === 'READ' || (definition.name === 'working_objects' && handler.executionMode === 'CONVERSATION_STATE'),
+        childSafe: (definition.name !== 'read_attachment' && definition.risk === 'READ') || (definition.name === 'working_objects' && handler.executionMode === 'CONVERSATION_STATE'),
       });
     }
     return result;

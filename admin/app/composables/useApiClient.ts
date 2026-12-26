@@ -88,7 +88,7 @@ export function useApiClient() {
       }
     }
 
-    if (body !== undefined) {
+    if (body !== undefined && !(body instanceof FormData)) {
       headers['Content-Type'] = 'application/json'
     }
 

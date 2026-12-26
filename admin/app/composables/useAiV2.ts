@@ -82,20 +82,25 @@ export function useAiV2() {
     return updated
   }
 
-  async function send(textValue: string, attachment?: import("./useAiWorkspace").AiAttachment) {
+  async function send(textValue: string, attachment?: import("./useAiWorkspace").AiAttachment, files: File[] = []) {
     const text = textValue.trim()
     if (!text || !activeConversationId.value || isSending.value || runInProgress.value) return false
     isSending.value = true
     error.value = ''
     const conversationId = activeConversationId.value
     try {
-      const key = await submissionKey(conversationId, attachment ? JSON.stringify([text,attachment]) : text)
+      const fingerprints = []
+      for (const file of files) {
+        const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+        fingerprints.push([file.name, Array.from(new Uint8Array(hash))])
+      }
+      const key = await submissionKey(conversationId, files.length ? JSON.stringify([text, attachment, fingerprints]) : attachment ? JSON.stringify([text,attachment]) : text)
       let savedId = pendingSubmissions.get(key)
       try { savedId ??= sessionStorage.getItem(key) ?? undefined } catch { /* Storage can be blocked. */ }
       const clientMessageId = savedId ?? crypto.randomUUID()
       pendingSubmissions.set(key, clientMessageId)
       try { sessionStorage.setItem(key, clientMessageId) } catch { /* In-memory retry remains available. */ }
-      const accepted = await api.aiV2.sendMessage(conversationId, clientMessageId, text, attachment)
+      const accepted = await api.aiV2.sendMessage(conversationId, clientMessageId, text, attachment, files)
       pendingSubmissions.delete(key)
       try { sessionStorage.removeItem(key) } catch { /* No persistent storage was available. */ }
       if (activeConversationId.value !== conversationId) return true
@@ -117,7 +122,7 @@ export function useAiV2() {
         clientMessageId,
         sequence: messages.value.length ? Math.max(...messages.value.map(item => item.sequence)) + 1 : 1,
         role: 'USER',
-        content: { text },
+        content: { text, ...(files.length ? {files:files.map(({name,size})=>({name,size}))} : {}) },
         status: 'ACCEPTED',
         createdAt: new Date().toISOString(),
       }

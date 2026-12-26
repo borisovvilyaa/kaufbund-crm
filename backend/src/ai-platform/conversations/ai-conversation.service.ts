@@ -13,6 +13,8 @@ import type { ListConversationsDto } from '../dto/list-conversations.dto.js';
 import type { RenameConversationDto } from '../dto/rename-conversation.dto.js';
 import type { SendMessageDto } from '../dto/send-message.dto.js';
 
+import { fileInfo, extractPages, FILE_LIMIT } from './ai-file.js';
+
 const MAX_PAGE = 50;
 const DEFAULT_TITLE = 'New conversation';
 
@@ -231,6 +233,7 @@ export class AiConversationService {
     ownerUserId: string,
     conversationId: string,
     dto: SendMessageDto,
+    files: Express.Multer.File[] = [],
   ) {
     const text = dto.text.normalize('NFKC').trim();
     if (!text) throw new BadRequestException('Message cannot be blank');
@@ -239,8 +242,12 @@ export class AiConversationService {
     if (Boolean(entityType) !== Boolean(entityIds?.length)) throw new BadRequestException('Select a record');
     const permission = entityType && ({Product:'products.read',Client:'clients.read',Order:'orders.read'} as const)[entityType];
     if (permission) await this.authorization.assertPermissions(ownerUserId, [permission]);
+    const uploads = files.map(file => ({
+      info: fileInfo(file), digest: createHash('sha256').update(file.buffer).digest('hex'),
+    }));
+    const signature = uploads.length === 1 ? uploads[0] : uploads.length ? {uploads} : {};
     const normalizedRequestHash = createHash('sha256')
-      .update(entityType || noteIds?.length ? JSON.stringify({text,entityType,entityIds,noteIds}) : text)
+      .update(files.length || entityType || noteIds?.length ? JSON.stringify({text,entityType,entityIds,noteIds,...signature}) : text)
       .digest('hex');
 
     const existing = await this.findDuplicate(
@@ -250,6 +257,18 @@ export class AiConversationService {
       normalizedRequestHash,
     );
     if (existing) return existing;
+    const pages: string[] = [];
+    const manifest = [];
+    let bytes = 0;
+    for (const [index,file] of files.entries()) {
+      const {info} = uploads[index];
+      const chunks = await extractPages(file.buffer,info.format);
+      bytes += chunks.reduce((sum,body) => sum + Buffer.byteLength(body),0);
+      if (bytes > FILE_LIMIT) throw new BadRequestException('Extracted text exceeds 100 MB in total');
+      manifest.push({...info,firstPage:pages.length+1,pages:chunks.length,size:file.size});
+      pages.push(...chunks);
+    }
+    const attachment = manifest.length ? {files:manifest} : {};
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -332,10 +351,15 @@ export class AiConversationService {
             normalizedRequestHash,
             sequence,
             role: 'USER',
-            content: { text },
+            content: { text, ...attachment },
             status: 'ACCEPTED',
           },
         });
+        for (let start = 0; start < pages.length; start += 250) {
+          await tx.aiV2FilePage.createMany({data:pages.slice(start,start+250).map((body,i)=>({
+            messageId,page:start+i+1,pages:pages.length,body,
+          }))});
+        }
         await tx.aiV2Run.create({
           data: {
             id: runId,
@@ -366,7 +390,7 @@ export class AiConversationService {
         // Create the trigger message first, then its run, then link them.
         await tx.aiV2Message.update({
           where: { id: messageId },
-          data: { runId, ...(context.length || noteIds?.length ? {content:{text,context,noteIds:noteIds ?? []}} : {}) },
+          data: { runId, ...(context.length || noteIds?.length ? {content:{text,...attachment,context,noteIds:noteIds ?? []}} : {}) },
         });
         await tx.aiV2Task.create({ data: { id: taskId, runId } });
         await tx.aiV2RunEvent.create({
@@ -394,7 +418,7 @@ export class AiConversationService {
         });
 
         return { runId, taskId, status: 'QUEUED', duplicate: false };
-      });
+      }, files.length ? {timeout:60000} : undefined);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

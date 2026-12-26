@@ -98,6 +98,7 @@ const itemSchemas: Record<string, AiJsonSchema> = {
   },
   append_draft_order_note: objectFields({ id: {}, orderNumber: {}, status: {}, noteAdded: { type: 'boolean' } }),
   commercial_proposal: objectFields({ key: {}, version: {}, code: {} }),
+  read_attachment: objectFields({page:{type:'integer'},pages:{type:'integer'},body:{type:'string',maxLength:24000}}),
   working_objects: objectFields({
     objectType: { type: 'string', maxLength: 60 },
     title: { type: 'string', maxLength: 120 },
@@ -253,6 +254,7 @@ const expectedKinds: Record<string, string> = {
   crm_order_invoice: 'orders',
   get_client_orders: 'orders',
   get_inventory: 'inventory',
+  read_attachment: 'help',
   working_objects: 'help',
   commercial_proposal: 'help',
   append_draft_order_note: 'orders',

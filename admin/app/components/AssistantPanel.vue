@@ -16,6 +16,7 @@ const page = useState<{ path: string; ids?: string[]; filters?: string } | null>
 const data = ref<Workspace>()
 const enabled = ref(true)
 const notes = ref<string[]>([])
+const files = shallowRef<File[]>([])
 const draft = ref('')
 const sending = ref(false)
 const error = ref('')
@@ -65,6 +66,7 @@ function newChat() {
   ai.messages.value = []
   ai.activeRun.value = null
   ai.error.value = error.value = draft.value = ''
+  files.value = []
   notes.value = []
   input.value?.focus()
 }
@@ -93,7 +95,7 @@ watch(
   },
 )
 async function submit() {
-  if (!draft.value.trim() || blocked.value) return
+  if ((!draft.value.trim() && !files.value.length) || blocked.value) return
   const pageInfo = attached.value
   if (enabled.value && pageInfo.ids.length > 20) {
     error.value = 'Select up to 20 records or remove page context.'
@@ -103,7 +105,7 @@ async function submit() {
   error.value = ''
   const submitted = draft.value
   const attachment: AiAttachment = { noteIds: notes.value.slice() }
-  let text = draft.value.trim()
+  let text = draft.value.trim() || 'Analyze the attached files and summarize their contents.'
   if (enabled.value) {
     if (pageInfo.ids.length) {
       attachment.entityType = pageInfo.type
@@ -114,7 +116,10 @@ async function submit() {
   try {
     if (!ai.activeConversationId.value) await ai.createConversation()
     saved.value = ai.activeConversationId.value
-    if (await ai.send(text, attachment) && draft.value === submitted) draft.value = ''
+    if (await ai.send(text, attachment, files.value)) {
+      files.value = []
+      if (draft.value === submitted) draft.value = ''
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not start conversation.'
   } finally {
@@ -137,7 +142,7 @@ async function submit() {
         ><NuxtLink :to="fullChat">Full chat →</NuxtLink
         ><NuxtLink to="/ai/workspace">Memory &amp; reports</NuxtLink>
       </nav>
-      <template v-if="!ai.messages.value.length && !sending">
+      <template v-if="!ai.isLoading.value && !ai.messages.value.length && !sending">
         <h3>How can I help?</h3>
         <button
           v-for="suggestion in (enabled && suggestions[section]) || [
@@ -157,13 +162,15 @@ async function submit() {
           >{{ item.history[0]?.report }}</NuxtLink
         >
       </template>
-      <TransitionGroup v-if="!ai.isLoading.value" tag="div" role="log" name="ai-message" class="ai-panel-log">
+      <AdminContentSkeleton v-if="ai.isLoading.value" variant="conversation" label="Loading conversation" :rows="2" />
+      <TransitionGroup v-else tag="div" role="log" name="ai-message" class="ai-panel-log">
         <article
           v-for="message in ai.messages.value"
           :key="message.role === 'USER' && message.clientMessageId ? message.clientMessageId : message.id"
           :class="{ mine: message.role === 'USER', 'message-assistant': message.role === 'ASSISTANT', 'is-streamed': ai.wasPreviewed(message) }"
         >
           <strong>{{ message.role === 'USER' ? 'You' : 'Kaufbund AI' }}</strong>
+          <AiFileCards :files="message.content.files ?? (message.content.file ? [message.content.file] : [])" />
           <p>{{ message.content.text }}</p>
           <WorkspaceProposal
             v-if="message.role === 'ASSISTANT' && message.content.workspaceAction"
@@ -228,6 +235,8 @@ async function submit() {
             >
           </details>
         </div>
+      <AiFileCards :files="files" removable :disabled="blocked" @remove="files = files.filter((_,i) => i !== $event)" />
+        <AiFilePicker v-model="files" :disabled="blocked" />
         <textarea
           ref="input"
           v-model="draft"
@@ -247,7 +256,7 @@ async function submit() {
         >
           Stop
         </button>
-        <button v-else class="btn submit" :disabled="blocked || !draft.trim()">Send</button>
+        <button v-else class="btn submit" :disabled="blocked || (!draft.trim() && !files.length)">Send</button>
       </form>
     </template>
   </AdminDrawer>

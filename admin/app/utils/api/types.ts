@@ -55,6 +55,8 @@ export interface AiV2Message {
   sequence: number;
   role: "USER" | "ASSISTANT" | "SYSTEM";
   content: {
+    files?: {name:string;size?:number;pages?:number}[];
+    file?: { name: string; pages?: number };
     workspaceAction?: import('~/composables/useAiWorkspace').WorkspaceAction;
     text?: string;
     kind?: string;
@@ -413,6 +415,7 @@ export interface Product {
   categoryId?: string | null;
   retailPrice: string;
   businessPrice: string;
+  purchasePrice?: string | null;
   currency: string;
   unit: string;
   weightGrams?: number | null;
@@ -437,6 +440,7 @@ export interface CreateProductPayload {
   categoryId?: string;
   retailPrice: string;
   businessPrice: string;
+  purchasePrice?: string | null;
   currency?: string;
   unit?: string;
   weightGrams?: number;
@@ -454,6 +458,7 @@ export interface UpdateProductPayload {
   categoryId?: string | null;
   retailPrice?: string;
   businessPrice?: string;
+  purchasePrice?: string | null;
   currency?: string;
   unit?: string;
   weightGrams?: number | null;

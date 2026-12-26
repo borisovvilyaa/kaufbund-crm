@@ -9,12 +9,14 @@ const api = useApi()
 const { setError, setSuccess } = useFlash()
 
 const loading = ref(true)
+const showCost = useAuthStore().hasPermission('pricing.read')
 const tableColumns: DataTableColumn<Product>[] = [
   { key: 'mainImage', label: 'Image', width: '64px' },
   { key: 'name', label: 'Product', minWidth: '220px' },
   { key: 'sku', label: 'SKU', width: '150px' },
   { key: 'retailPrice', label: 'Retail', align: 'right', width: '140px' },
   { key: 'businessPrice', label: 'Business', align: 'right', width: '140px' },
+  ...(showCost ? [{ key: 'purchasePrice' as const, label: 'Purchase', align: 'right' as const, width: '130px' }] : []),
   { key: 'inventory', label: 'Stock', align: 'right', width: '90px' },
   { key: 'isActive', label: 'Status', width: '100px' },
 ]
@@ -215,6 +217,7 @@ useAiPageContext(()=>({ids:selectedIds.value.slice(),filters:[statusFilter.value
               </template>
       <template #cell-sku="{ row: p }"><code>{{ p.sku }}</code></template>
       <template #cell-retailPrice="{ row: p }"><QuickPrice :product="p" field="retailPrice" @saved="p.retailPrice=$event" /></template>
+      <template #cell-purchasePrice="{ row: p }">{{ p.purchasePrice == null ? '—' : formatMoney(p.purchasePrice, p.currency) }}</template>
       <template #cell-businessPrice="{ row: p }"><QuickPrice :product="p" field="businessPrice" @saved="p.businessPrice=$event" /></template>
       <template #cell-inventory="{ row: p }">{{ p.inventory?.quantity ?? '—' }}</template>
       <template #cell-isActive="{ row: p }"><ActiveBadge :active="p.isActive" /></template>
@@ -235,7 +238,7 @@ useAiPageContext(()=>({ids:selectedIds.value.slice(),filters:[statusFilter.value
       <div v-if="previewLoading" class="order-preview-skeleton"><span v-for="item in 6" :key="item" class="skeleton-shape skeleton-line" :class="`skeleton-line-${item % 3}`" /></div>
       <div v-else-if="previewProduct" class="product-preview">
         <img v-if="previewProduct.mainImage" :src="previewProduct.mainImage.urls.medium.webp || previewProduct.mainImage.urls.medium.jpeg" :alt="previewProduct.mainImage.alt || previewProduct.name">
-        <div class="order-preview-overview"><div><span>SKU</span><strong>{{ previewProduct.sku }}</strong></div><div><span>Category</span><strong>{{ previewProduct.category?.name || '—' }}</strong></div><div><span>Brand</span><strong>{{ previewProduct.brand?.name || '—' }}</strong></div><div><span>Retail price</span><strong>{{ previewProduct.retailPrice }} {{ previewProduct.currency }}</strong></div><div><span>Business price</span><strong>{{ previewProduct.businessPrice }} {{ previewProduct.currency }}</strong></div><div><span>Available stock</span><strong>{{ previewProduct.inventory?.quantity ?? '—' }} {{ previewProduct.unit }}</strong></div><div><span>Status</span><strong>{{ previewProduct.isActive ? 'Active' : 'Inactive' }}</strong></div></div>
+        <div class="order-preview-overview"><div><span>SKU</span><strong>{{ previewProduct.sku }}</strong></div><div><span>Category</span><strong>{{ previewProduct.category?.name || '—' }}</strong></div><div><span>Brand</span><strong>{{ previewProduct.brand?.name || '—' }}</strong></div><div><span>Retail price</span><strong>{{ previewProduct.retailPrice }} {{ previewProduct.currency }}</strong></div><div><span>Business price</span><strong>{{ previewProduct.businessPrice }} {{ previewProduct.currency }}</strong></div><div v-if="showCost"><span>Purchase price</span><strong>{{ previewProduct.purchasePrice == null ? '—' : formatMoney(previewProduct.purchasePrice, previewProduct.currency) }}</strong></div><div><span>Weight</span><strong>{{ previewProduct.weightGrams ? previewProduct.weightGrams + ' g' : '—' }}</strong></div><div><span>Available stock</span><strong>{{ previewProduct.inventory?.quantity ?? '—' }} {{ previewProduct.unit }}</strong></div><div><span>Status</span><strong>{{ previewProduct.isActive ? 'Active' : 'Inactive' }}</strong></div></div>
         <p v-if="previewProduct.description" class="product-preview-description">{{ previewProduct.description }}</p>
       </div>
       <template #footer><button type="button" class="btn btn-outline-secondary" @click="previewOpen = false">Close</button><NuxtLink v-if="previewProduct" :to="`/products/${previewProduct.id}`" class="btn btn-primary">Edit product <i class="bi bi-arrow-up-right ms-1" /></NuxtLink></template>

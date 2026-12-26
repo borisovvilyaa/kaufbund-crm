@@ -34,7 +34,7 @@ export async function readBatch(
     const where = { id: String(row[key]) };
     const stored: Row | null =
       key === 'productId'
-        ? await tx.product.findUnique({ where })
+        ? await tx.product.findUnique({ where, omit: { purchasePrice: !('purchasePrice' in row || (row.clearFields as string[] | undefined)?.includes('purchasePrice')) } })
         : key === 'categoryId'
           ? await tx.category.findUnique({ where })
           : key === 'brandId'

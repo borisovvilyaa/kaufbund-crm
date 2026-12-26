@@ -30,9 +30,9 @@ async function undoBatch(change:Proposal){
   finally{approvalBusy.value=null}
 }
 
-const mounted = ref(false);
-const entered = ref(false);
 const initializingChat = ref(true);
+const files = shallowRef<File[]>([])
+watch(ai.activeConversationId, (_,previous) => { if (previous) files.value = [] })
 const draft = ref("");
 const drafts = ref<Record<string, string>>({});
 const composerNotice = ref("");
@@ -71,10 +71,11 @@ const canUseAi = computed(
 );
 const runRussian = computed(() => false);
 const hasMessages = computed(() => ai.messages.value.length > 0);
+const loadingThread = computed(() => ai.isLoading.value || (initializingChat.value && !hasMessages.value));
 const showWelcome = computed(
   () =>
     canUseAi.value &&
-    !ai.isLoading.value &&
+    !loadingThread.value &&
     !ai.isSending.value &&
     !pendingQuestion.value &&
     (!ai.activeConversationId.value || !hasMessages.value),
@@ -125,7 +126,7 @@ function scrollToBottom(force = false) {
 
 async function submit() {
   if (
-    !draft.value.trim() ||
+    (!draft.value.trim() && !files.value.length) ||
     ai.isSending.value ||
     ai.runInProgress.value ||
     !canUseAi.value
@@ -140,11 +141,13 @@ async function submit() {
   }
   if (!conversationId) return;
 
-  const text = draft.value;
+  const text = draft.value.trim() || 'Analyze the attached files and summarize their contents.';
   draft.value = "";
   persistDraft(conversationId, "");
   stickyBottom.value = true;
-  if (!(await ai.send(text)) && !draft.value) {
+  if (await ai.send(text, undefined, files.value)) {
+    files.value = [];
+  } else if (!draft.value && conversationId === ai.activeConversationId.value) {
     draft.value = text;
     persistDraft(conversationId, text);
   }
@@ -436,15 +439,13 @@ onMounted(() => {
   proposalClock = setInterval(() => {
     now.value = Date.now();
   }, 1000);
-  mounted.value = true;
-  void nextTick(() => { entered.value = true; });
 });
 
 onNuxtReady(async () => {
   const pending = pendingQuestion.value;
   pendingQuestion.value = null;
-  if (!canUseAi.value) return;
   try {
+    if (!canUseAi.value) return;
     const requested = aiRoute.query.chat;
     if (pending && pending.id === requested && pending.ownerId === auth.user?.id) {
       // This conversation was just created on Overview. Use the normal chat send flow.
@@ -469,13 +470,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <AdminContentSkeleton v-if="!mounted" label="Loading AI workspace" variant="workspace" />
-
-  <div
-    v-else
-    class="ai-workspace-page"
-    :class="{ 'is-entering': entered }"
-  >
+  <div class="ai-workspace-page">
     <header class="ai-page-header">
       <h1 class="page-title">Kaufbund AI</h1>
       <div class="ai-page-actions">
@@ -509,6 +504,7 @@ onUnmounted(() => {
   
       <AiAssistantSidebar
         :conversations="ai.conversations.value"
+        :loading="initializingChat && !ai.conversations.value.length"
         :active-id="ai.activeConversationId.value"
         :can-use-ai="canUseAi"
         :collapsed="sidebarCollapsed && !mobileHistoryOpen"
@@ -524,7 +520,7 @@ onUnmounted(() => {
       />
 
       <section class="ai-chat-surface" aria-label="AI chat">
-        <header v-if="!showWelcome" class="ai-chat-header">
+        <header v-if="!showWelcome && !loadingThread" class="ai-chat-header">
           <div class="ai-chat-heading">
             <span class="ai-assistant-mark" aria-hidden="true">
               <i class="bi bi-stars" />
@@ -565,7 +561,7 @@ onUnmounted(() => {
               @select="startSuggestion"
             />
 
-            <AdminContentSkeleton v-else-if="ai.isLoading.value" label="Loading conversation" variant="conversation" />
+            <AdminContentSkeleton v-else-if="loadingThread" label="Loading conversation" variant="conversation" />
 
             <template v-else>
               <!-- Mount loaded history at rest. Only newly inserted rows enter. -->
@@ -602,6 +598,7 @@ onUnmounted(() => {
                       <time>{{ formatTime(message.createdAt) }}</time>
                     </div>
 
+                    <AiFileCards :files="message.content.files ?? (message.content.file ? [message.content.file] : [])" />
                     <AiAssistantMessageBody
                       :message="message"
                       :russian="false"
@@ -698,6 +695,7 @@ onUnmounted(() => {
 
         <AiAssistantComposer
           ref="composerRef"
+          v-model:files="files"
           v-model="draft"
           :disabled="!canUseAi || initializingChat || ai.isLoading.value"
           :sending="ai.isSending.value"

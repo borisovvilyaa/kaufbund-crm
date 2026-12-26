@@ -8,7 +8,7 @@ export class AiAgentToolOutputMapper {
     name: string, output: AiToolOutput, resultItems: Array<{ id: string; entityId: string; safeSnapshot: Prisma.JsonValue }>,
     grants: readonly string[], input?: { modelInput: Record<string, unknown>; resolved: Record<string, unknown> },
   ) {
-    if (name === 'commercial_proposal' || name === 'working_objects' || name.startsWith('crm_')) {
+    if (name === 'read_attachment' || name === 'commercial_proposal' || name === 'working_objects' || name.startsWith('crm_')) {
       const refs = new Map(resultItems.map((item) => [item.entityId, item.id]));
       const bindings = name.startsWith('crm_') && input ? Object.keys(CRM_REFERENCE_FIELDS).flatMap((key) => {
         const refKey = key.replace(/Id$/, 'Ref');

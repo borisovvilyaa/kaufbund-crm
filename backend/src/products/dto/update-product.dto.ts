@@ -67,6 +67,11 @@ export class UpdateProductDto {
   @IsNumberString()
   businessPrice?: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Purchase cost per inventory unit in product currency' })
+  @IsOptional()
+  @Matches(/^\d{1,10}(?:\.\d{1,2})?$/)
+  purchasePrice?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Matches(/^[A-Z]{3}$/)

@@ -23,6 +23,7 @@ const fields: Record<string, [string, string]> = {
   orderId: ['Order ID', 'Order ID'],
   clientId: ['Customer ID', 'Customer ID'],
   brandId: ['Brand ID', 'Brand ID'],
+  category: ['Category','Category'], brand: ['Brand','Brand'], categoryNote: ['Category missing','Category missing'],
   categoryId: ['Category ID', 'Category ID'],
   imageId: ['Image ID', 'Image ID'],
   quantityChange: ['Stock change', 'Stock change'],
@@ -44,6 +45,7 @@ const fields: Record<string, [string, string]> = {
   totalAmount: ['Total', 'Total'], lineCount: ['Lines', 'Lines'],
   orderNumber: ['Order', 'Order'], quantity: ['Quantity', 'Quantity'], status: ['Status', 'Status'],
   currency: ['Currency', 'Currency'], retailPrice: ['Retail price', 'Retail price'],
+  purchasePrice: ['Purchase price', 'Purchase price'], weightGrams: ['Weight (g)', 'Weight (g)'],
   businessPrice: ['Business price', 'Business price'], internalNotes: ['Internal note', 'Internal note'],
   note: ['Note', 'Note'], notes: ['Notes', 'Notes'], paymentTerms: ['Payment terms', 'Payment terms'],
   requestedDeliveryDate: ['Requested delivery', 'Requested delivery'],
@@ -65,7 +67,7 @@ const consequences: Record<string, [string, string]> = {
   crm_delete_categories: ['This removes the selected empty categories.', 'This removes the selected empty categories.'],
 }
 const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
-const entries = (row: Record<string, unknown>) => Object.entries(row).filter(([key, value]) => value != null && (['number', 'string', 'boolean'].includes(typeof value) || (Array.isArray(value) && value.every(item => typeof item === 'string'))))
+const entries = (row: Record<string, unknown>) => Object.entries(row).filter(([key, value]) => !(key === "categoryId" && row.category || key === "brandId" && row.brand) && value != null && (['number', 'string', 'boolean'].includes(typeof value) || (Array.isArray(value) && value.every(item => typeof item === 'string'))))
 function money(value: unknown, currency: unknown) {
   if (typeof currency !== 'string' || value == null || !Number.isFinite(Number(value))) return '—'
   try { return new Intl.NumberFormat('en', { style: 'currency', currency }).format(Number(value)) }
@@ -88,7 +90,8 @@ function status(value: unknown) {
       <span>{{ label(['Items', 'Items']) }} · {{ preview.items.length }}</span>
     </header>
     <p v-if="pending && consequences[preview.tool]" class="product-delete-note">{{ label(consequences[preview.tool]!) }}</p>
-    <template v-if="preview.tool === 'crm_delete_products'">
+    <AiProductApprovalTable v-if="preview.tool === 'crm_create_products'" :items="preview.items" />
+    <template v-else-if="preview.tool === 'crm_delete_products'">
       <ul class="product-delete-list">
         <li v-for="(row, index) in preview.items" :key="index">
           <strong>{{ row.name || catalog[String(row.productId)]?.name || label(['Product', 'Product']) }}</strong>

@@ -401,11 +401,22 @@ export function useApi() {
         `/ai/v2/conversations/${encodeURIComponent(id)}`,
         { before },
       ),
-    sendMessage: (id: string, clientMessageId: string, text: string, attachment?: import("./useAiWorkspace").AiAttachment) =>
-      http.post<AiV2RunAccepted>(
+    sendMessage: (id: string, clientMessageId: string, text: string, attachment?: import("./useAiWorkspace").AiAttachment, files: File[] = []) => {
+      if (files.length) {
+        const form = new FormData()
+        form.append("clientMessageId", clientMessageId)
+        form.append("text", text)
+        if (attachment?.entityType) form.append("entityType", attachment.entityType)
+        for (const id of attachment?.entityIds ?? []) form.append("entityIds[]", id)
+        for (const id of attachment?.noteIds ?? []) form.append("noteIds[]", id)
+        for (const file of files) form.append("file", file)
+        return http.post<AiV2RunAccepted>(`/ai/v2/conversations/${encodeURIComponent(id)}/messages`, form)
+      }
+      return http.post<AiV2RunAccepted>(
         `/ai/v2/conversations/${encodeURIComponent(id)}/messages`,
         { clientMessageId, text, ...attachment },
-      ),
+      )
+    },
     approveDraftOrder: (
       approvalId: string,
       version: number,

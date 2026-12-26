@@ -10,6 +10,7 @@ const props = defineProps<{
   conversations: AiV2ConversationSummary[];
   activeId: string | null;
   canUseAi: boolean;
+  loading?: boolean;
   collapsed?: boolean;
   deletingId?: string | null;
   searchQuery?: string;
@@ -114,7 +115,7 @@ onMounted(() => {
         type="button"
         class="ai-new-conversation"
         aria-label="New conversation"
-        :disabled="!canUseAi"
+        :disabled="!canUseAi || loading"
         @click="emit('create')"
       >
         <i class="bi bi-plus-lg" aria-hidden="true" />
@@ -131,7 +132,7 @@ onMounted(() => {
       </button>
     </div>
 
-    <div v-if="!canUseAi" class="ai-access-note">
+    <div v-if="!canUseAi && !loading" class="ai-access-note">
       <i class="bi bi-shield-lock" aria-hidden="true" />
       <strong>AI access required</strong>
       <p>Your administrator must grant the <code>ai.use</code> permission.</p>
@@ -152,7 +153,8 @@ onMounted(() => {
       </label>
 
       <div class="ai-conversation-scroll" aria-label="Your conversations">
-        <p v-if="!conversations.length" class="ai-empty-history">
+        <AdminContentSkeleton v-if="loading" variant="history" label="Loading conversations" />
+        <p v-else-if="!conversations.length" class="ai-empty-history">
           Your conversations will appear here.
         </p>
         <p v-else-if="!groups.length" class="ai-empty-history">

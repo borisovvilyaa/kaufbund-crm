@@ -5,6 +5,10 @@ import type { Brand, Category, CreateProductPayload } from '~/utils/api/types'
 import { onBeforeRouteLeave } from 'vue-router'
 
 const api = useApi()
+const purchasePrice = ref<string | number>('')
+const originalCost = ref('')
+const costChanged = () => String(purchasePrice.value) !== originalCost.value
+const inventoryAccess = useAuthStore()
 const { setError, setSuccess, clear } = useFlash()
 
 const brands = ref<Brand[]>([])
@@ -41,7 +45,7 @@ const customSku = computed({
   get: () => draftState.customSku,
   set: (value: boolean) => { draftState.customSku = value },
 })
-const draft = useFormDraft('mks-admin:product:new', draftState, () => selectedImages.value.length > 0)
+const draft = useFormDraft('mks-admin:product:new', draftState, () => costChanged() || selectedImages.value.length > 0)
 let canLeave = false
 
 function resetForm() {
@@ -52,6 +56,7 @@ function resetForm() {
   customSku.value = false
   for (const image of selectedImages.value) URL.revokeObjectURL(image.previewUrl)
   selectedImages.value = []
+  purchasePrice.value = ''
   draft.markSaved()
 }
 
@@ -78,8 +83,10 @@ async function submit() {
   try {
     const payload: CreateProductPayload = {
       name: form.name,
-      retailPrice: form.retailPrice,
-      businessPrice: form.businessPrice,
+      retailPrice: String(form.retailPrice),
+      businessPrice: String(form.businessPrice),
+      ...(inventoryAccess.hasPermission('pricing.update') && purchasePrice.value !== ''
+        ? { purchasePrice: String(purchasePrice.value) } : {}),
       unit: form.unit,
       initialQuantity: form.initialQuantity,
       brandId: form.brandId || undefined,
@@ -217,6 +224,10 @@ onBeforeUnmount(() => {
           <div class="editor-fields editor-fields-one">
             <div class="editor-field"><label for="retail-price" class="form-label">Retail price <span class="required-mark">*</span></label><div class="input-with-suffix"><input id="retail-price" v-model="form.retailPrice" class="form-control" type="number" min="0" step="0.01" required placeholder="0.00"><span>USD</span></div></div>
             <div class="editor-field"><label for="business-price" class="form-label">Business price <span class="required-mark">*</span></label><div class="input-with-suffix"><input id="business-price" v-model="form.businessPrice" class="form-control" type="number" min="0" step="0.01" required placeholder="0.00"><span>USD</span></div></div>
+            <div v-if="inventoryAccess.hasPermission('pricing.update')" class="editor-field">
+              <label for="purchase-price" class="form-label">Purchase price per unit</label>
+              <div class="input-with-suffix"><input id="purchase-price" v-model="purchasePrice" :disabled="!inventoryAccess.hasPermission('pricing.update')" class="form-control" type="number" min="0" max="9999999999.99" step="0.01" placeholder="Optional"><span>USD</span></div>
+            </div>
             <div class="editor-field"><label for="product-unit" class="form-label">Unit <span class="required-mark">*</span></label><input id="product-unit" v-model="form.unit" class="form-control" required placeholder="pcs"></div>
             <div class="editor-field"><label for="product-weight" class="form-label">Weight <span class="optional-mark">Optional</span></label><div class="input-with-suffix"><input id="product-weight" v-model.number="form.weightGrams" class="form-control" type="number" min="1" step="1" placeholder="e.g. 50"><span>g</span></div><small class="field-hint">Shown in the product details and on invoices.</small></div>
           </div>

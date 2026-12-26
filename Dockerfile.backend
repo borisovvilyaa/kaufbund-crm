@@ -21,6 +21,7 @@ COPY --from=build --chown=node:node /app/backend/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/backend/dist ./dist
 COPY --from=build --chown=node:node /app/backend/prisma ./prisma
 COPY --from=build --chown=node:node /app/backend/src ./src
+COPY --from=build --chown=node:node /app/backend/scripts/ai-extract.mjs ./scripts/
 USER node
 EXPOSE 35897
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/prisma db seed && node dist/main.js"]

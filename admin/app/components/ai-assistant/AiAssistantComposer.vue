@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const files = defineModel<File[]>('files', { required: true })
 const props = defineProps<{
   modelValue: string;
   disabled?: boolean;
@@ -50,7 +51,7 @@ function onKeydown(event: KeyboardEvent) {
 
 const canSend = computed(
   () =>
-    Boolean(props.modelValue.trim()) &&
+    Boolean(props.modelValue.trim() || files.value.length) &&
     !props.disabled &&
     !props.sending &&
     !props.runInProgress,
@@ -68,6 +69,7 @@ defineExpose({
   <footer class="ai-composer-area">
     <p v-if="notice" class="ai-composer-notice" role="status">{{ notice }}</p>
     <form class="ai-composer" @submit.prevent="canSend && emit('submit')">
+      <AiFileCards :files="files" removable :disabled="disabled || sending" @remove="files = files.filter((_,i) => i !== $event)" />
       <textarea
         ref="textarea"
         :value="modelValue"
@@ -82,7 +84,8 @@ defineExpose({
         @compositionend="composing = false"
       />
       <div class="ai-composer-toolbar">
-        <div class="ai-composer-meta">
+        <AiFilePicker v-model="files" :disabled="disabled || sending || runInProgress" />
+        <div v-if="!files.length" class="ai-composer-meta">
           <span
             class="ai-composer-crm"
             :class="{ connected: crmConnected }"
