@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="552" viewBox="0 0 1080 552" role="img" aria-labelledby="title desc">
+  <title id="title">Kaufbund CRM · Order preview for Studio Alba</title>
+  <desc id="desc">Four tools check the buyer, product and stock, then calculate $1,080 for 60 bags. Staff approval is pending. Watch the 36-second demo.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#161c26"/><stop offset="1" stop-color="#0b1017"/></linearGradient>
+    <linearGradient id="card" x2="0" y2="1"><stop stop-color="#202933"/><stop offset="1" stop-color="#171e28"/></linearGradient>
+    <g id="check"><circle r="13" fill="#163a34" stroke="#286354"/><path d="M-5 0l3.5 3.5L5-4" stroke="#74e4be" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </defs>
+  <rect x="1" y="1" width="1078" height="550" rx="24" fill="url(#bg)" stroke="#333d4b"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" fill="#f3f6fa">
+    <rect x="46" y="38" width="42" height="42" rx="10" fill="#f3f6fa"/>
+    <path transform="translate(67 59) scale(.16) translate(-97 -100)" fill="#111722" d="M33 27H56V99L130 27H160L98 89L161 173H132L80 105L56 129V173H33Z"/>
+    <text x="102" y="67" font-size="24" font-weight="600" letter-spacing="-.6">Kaufbund</text>
+    <text x="237" y="66" fill="#8895a7" font-size="22">/</text>
+    <text x="260" y="66" fill="#bdc7d4" font-size="21">AI assistant</text>
+    <g id="play">
+      <rect x="784" y="32" width="250" height="54" rx="27" fill="#a3f4d5"/>
+      <path d="M810 50l15 9-15 9z" fill="#0c2821"/>
+      <text x="839" y="66" font-size="20" font-weight="600" fill="#0c2821">Watch demo</text>
+      <text x="965" y="66" font-size="18" fill="#265648">0:36</text>
+    </g>
+    <text id="prompt" x="46" y="146" font-size="31" font-weight="500" letter-spacing="-.75">“Prepare an order for 60 bags of Espresso Roma for Studio Alba.”</text>
+    <path d="M46 183H1034" stroke="#303946"/>
+    <text x="46" y="237" font-size="16" letter-spacing="2.2" fill="#a5b2c4" font-weight="600">TOOL ACTIVITY</text>
+    <path d="M61 290V468" stroke="#31564f" stroke-width="2"/>
+    <g font-family="SFMono-Regular, Consolas, monospace" font-size="19" fill="#dde5f0">
+      <g id="step1"><use href="#check" x="61" y="285"/><text x="91" y="292">search_clients</text><text x="510" y="292" text-anchor="end" font-family="Arial,sans-serif" fill="#acb8c9">Studio Alba</text></g>
+      <g id="step2"><use href="#check" x="61" y="346"/><text x="91" y="353">search_products</text><text x="510" y="353" text-anchor="end" font-family="Arial,sans-serif" fill="#acb8c9">Espresso Roma</text></g>
+      <g id="step3"><use href="#check" x="61" y="407"/><text x="91" y="414">get_inventory</text><text x="510" y="414" text-anchor="end" font-family="Arial,sans-serif" fill="#89e8c6">86 available</text></g>
+      <g id="step4"><use href="#check" x="61" y="468"/><text x="91" y="475">prepare_draft_order</text><text x="510" y="475" text-anchor="end" font-family="Arial,sans-serif" fill="#acb8c9">Preview ready</text></g>
+    </g>
+    <g id="preview">
+      <rect x="555" y="216" width="479" height="294" rx="18" fill="url(#card)" stroke="#384452"/>
+      <text x="585" y="264" font-size="25" font-weight="600">Studio Alba</text>
+      <rect x="822" y="235" width="184" height="39" rx="19" fill="#40372a"/>
+      <circle cx="843" cy="255" r="4.5" fill="#ffd08a"/>
+      <text x="856" y="261" font-size="17" fill="#ffd08a">Awaiting approval</text>
+      <path d="M585 297H1004M585 390H1004" stroke="#35404d"/>
+      <text x="585" y="337" font-size="22">Espresso Roma</text>
+      <text x="585" y="367" font-size="19" fill="#b2bfd0">60 bags × $18.00</text>
+      <text x="585" y="444" font-size="21" fill="#bdc7d4">Order total</text>
+      <text x="1004" y="447" text-anchor="end" font-size="39" font-weight="600" letter-spacing="-1">$1,080.00</text>
+      <text x="585" y="483" font-size="17" fill="#a8b5c6">Stock stays available until confirmation.</text>
+    </g>
+  </g>
+</svg>

@@ -42,33 +42,31 @@ Cancellation and deletion have different effects. Deleting a confirmed order lea
 
 ## How the assistant works
 
-> Studio Alba needs 60 bags of Espresso Roma. Do we have enough?
+Studio Alba wants 60 bags of Espresso Roma. The assistant checks availability and prepares a **$1,080 order** for review. Staff approve the proposal to create a draft, then confirm the order. Confirmation takes available stock from **86 to 26 bags**.
 
-The animation shows a staged example using the same figures as the demo dataset: 86 bags in stock, a business price of $18 per bag and a $1,080 proposal for 60 bags. It is an explainer render; it does not show a live CRM session.
+[![Watch the 36-second demo of the four tool calls and the Studio Alba order preview](docs/screens/ai-order.svg)](https://github.com/borisovvilyaa/kaufbund-crm/raw/refs/heads/main/docs/media/kaufbund-order.mp4)
 
-### One possible tool path
+[Watch the demo · 36 seconds · MP4](https://github.com/borisovvilyaa/kaufbund-crm/raw/refs/heads/main/docs/media/kaufbund-order.mp4) · Scripted tool calls and local CRM screens with fictional data. No live model was used.
 
-The model does not run a fixed sequence. It selects tools at runtime from the prompt, conversation context, returned records and staff permissions. For this request, one possible path is to find the customer and product, check live inventory and prepare a server-calculated order preview.
+<details>
+<summary><strong>Technical implementation</strong></summary>
 
-![Animated example of the assistant checking Studio Alba's stock request, preparing a 60-bag proposal and showing an invoice](docs/screens/ai-tool-flow.gif)
+### From request to approval
 
-`search_clients` and `search_products` resolve names to CRM records. `get_inventory` reads current stock. `prepare_draft_order` checks the active business customer, product availability and business price, then calculates the order total on the server. This call prepares a proposal; the rep must approve it before the CRM creates a draft order. The preview does not reserve stock. Stock changes when the order moves from `DRAFT` to `CONFIRMED`.
+| Step | What the backend does |
+| --- | --- |
+| Identify records | `search_clients` and `search_products` resolve names to IDs. |
+| Check availability | `get_inventory` reads current stock. A preview reserves nothing. |
+| Calculate the proposal | [`prepare_draft_order`](backend/src/ai-platform/tools/ai-business-tools.service.ts) checks the buyer and product, applies the business price and calculates the total. |
+| Approve and confirm | The [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) rechecks access and the proposal before creating a draft. The [order service](backend/src/orders/order-lifecycle.service.ts) checks stock again at confirmation. |
 
-For quote-only work, the separate [commercial proposal tool](backend/src/ai-platform/tools/ai-commercial-proposal.service.ts) saves a version through the [conversation working-object store](backend/src/ai-platform/tools/ai-working-objects.service.ts). A follow-up can revise that proposal without changing order history or creating an order.
+With a live model, the [SDK runner](backend/src/ai-platform/orchestration/ai-sdk-runner.ts) lets the agent choose tools at runtime. The [executor](backend/src/ai-platform/tools/ai-tool-executor.service.ts) validates arguments and current permissions on every call. [Delegated tasks](backend/src/ai-platform/orchestration/ai-delegation.ts) cannot approve writes.
 
-### Who decides what the agent can do?
+![Tool permissions and risk levels in the AI admin panel](docs/screens/ai-admin.png)
 
-![AI administration showing tool versions, risk levels, required permissions and allowed output fields](docs/screens/ai-admin.png)
+AI is off by default. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both `ai.use` and `ai.manage`. Provider access and spending controls require separate configuration.
 
-Enabled tool definitions are stored in the database. The tool executor narrows the available calls using the current user's permissions and runtime settings.
-
-- **Tool registration.** The [registry](backend/src/ai-platform/tools/ai-tool-registry.service.ts) pairs enabled database definitions with handlers implemented in TypeScript. The [SDK runner](backend/src/ai-platform/orchestration/ai-sdk-runner.ts) handles model turns and tool calls.
-- **Access checks.** The [executor](backend/src/ai-platform/tools/ai-tool-executor.service.ts) validates arguments and reads current grants for each call. Checking stock and adjusting stock require different permissions. A run-specific key helps identify repeated calls during retries.
-- **Delegation.** When enabled, [delegate_tasks](backend/src/ai-platform/orchestration/ai-delegation.ts) lets the parent split independent checks across workers. Each child receives selected tools, context, working object keys and a call allowance. A child cannot approve a CRM write.
-- **Large results.** [Checkpoints](backend/src/ai-platform/orchestration/ai-dataset-checkpoints.ts) let the assistant resume a paginated query. A changed permission set invalidates the continuation. [Order aggregates](backend/src/orders/order-dataset-analytics.ts) distinguish full totals from a partial product list.
-- **Review and recovery.** The [approval service](backend/src/ai-platform/approvals/ai-approval.service.ts) checks permissions again. For edits with a calculated preview, it recomputes the result and requests a fresh proposal if prices or records changed. The [task worker](backend/src/ai-platform/tasks/ai-task-worker.service.ts) can reclaim an expired lease after an interruption.
-
-**Local defaults.** The AI workspace requires explicit `ai.use` access. Administration requires `ai.manage`. The [seeded owner role](backend/src/common/constants/permissions.ts) excludes both. Platform enablement, the budget policy, the emergency stop and provider data sharing are separate controls. The Docker Compose example leaves AI V2 and provider access disabled.
+</details>
 
 ## Local installation
 
@@ -169,7 +167,8 @@ flowchart LR
   C -. Media .-> H[S3 storage]
 ```
 
-## How a proposed edit works
+<details>
+<summary><strong>How a proposed edit works</strong></summary>
 
 ```mermaid
 sequenceDiagram
@@ -189,6 +188,8 @@ sequenceDiagram
     Staff->>API: Reject the proposal
   end
 ```
+
+</details>
 
 **Optional services.** Media uploads need your own S3 bucket, credentials and HTTPS CDN URL. AI is off by default. Live provider access requires your own key, model, provider controls and data retention decisions. Review [configuration](backend/src/config/configuration.ts), [provider access](backend/src/ai-platform/ai-platform-availability.service.ts) and [storage validation](backend/src/config/env.validation.ts) before enabling integrations. Use synthetic data for experiments.
 
