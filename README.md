@@ -2,23 +2,15 @@
 
 [![CI](https://github.com/borisovvilyaa/kaufbund-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/borisovvilyaa/kaufbund-crm/actions/workflows/ci.yml)
 
-**Nuxt · Vue 3 · TypeScript · NestJS · PostgreSQL · Prisma · OpenAI Agents SDK**
+**A wholesale CRM for repeat orders, inventory and sales analysis.** Sales reps can check a buyer’s history, quote their business price and confirm an order against available stock. An optional AI assistant can prepare a draft for staff review.
 
-**Portfolio project · Noncommercial use.** Kaufbund CRM is not for sale. The project's original code is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE): personal study and noncommercial use are allowed; commercial use requires separate permission. Third-party dependencies remain under their own licenses.
+I built Kaufbund as my diploma project and was its sole developer. I designed the PostgreSQL schema, implemented the NestJS API and Nuxt workspace in TypeScript, and built the assistant with the OpenAI Agents SDK.
 
-Kaufbund is a wholesale CRM for the people who take repeat orders, check inventory and manage customer accounts. A sales rep can look up a buyer’s last purchase, check what is available today and prepare a new order. The optional AI assistant works with those same records through tools defined by the backend.
-
-[Technical decisions](#technical-decisions) · [Product tour](#product-tour) · [AI tools](#how-the-assistant-works) · [Local setup](#local-installation) · [Architecture](#architecture) · [Source guide](#source-guide)
-
-## Technical decisions
-
-- **The server calculates order prices and totals.** The UI sends customer, product and quantity selections; the API resolves the business price and stores the calculated amount in the order.
-- **AI writes go through a review step.** A proposal does not change order history. On approval, the backend checks current permissions and recalculates the preview before it creates the draft order. Stock is deducted when the order is confirmed.
-- **Every AI tool call checks access at runtime.** The executor validates tool arguments and reads the staff member’s current grants before dispatching a handler.
-
-**Author contribution:** I am the sole developer of Kaufbund CRM. I designed and built the entire application, from the Nuxt/Vue frontend and NestJS API to the PostgreSQL data model and business logic. I also implemented the AI assistant with the OpenAI Agents SDK, including tool orchestration, agent delegation, runtime permission checks, human approval workflows, and automated testing and CI.
+[Product tour](#product-tour) · [Run locally](#local-installation) · [Order walkthrough](#follow-an-order) · [AI tools](#how-the-assistant-works) · [Architecture](#architecture) · [Source guide](#source-guide)
 
 ![Kaufbund overview with order queues, recent customers and stock alerts](docs/screens/dashboard.png)
+
+**Local portfolio edition** · Includes fictional data and runs without a model key. See [deployment considerations](docs/deployment.md) before hosting it. [Noncommercial license](LICENSE).
 
 ## Product tour
 
@@ -31,6 +23,22 @@ The screenshots come from a local workspace with 12 fictional buyers, 12 product
 [![Sales trends, completed orders and average order value compared with the previous period](docs/screens/analytics.png)](docs/screens/analytics.png)
 
 **Sales analytics** · Compare two periods to see whether growth came from more completed orders or a higher average order value. In this example, revenue rose 51.4% while average order value fell 1.9%.
+
+## Follow an order
+
+After loading the demo, open **Orders → New order**, choose **Studio Alba** and add two bags of **Espresso Roma**. The API calculates the total from the customer’s business price of $18 per bag.
+
+[![New order for Studio Alba with two bags at $18 each](docs/screens/new-order.png)](docs/screens/new-order.png)
+
+| Action | Available bags | What happens |
+| --- | ---: | --- |
+| Create draft | 86 | The API saves a $36 order. The buyer has no stock reservation. |
+| Confirm order | 84 | The API checks availability and records the stock movement in a transaction. |
+| Cancel order | 86 | The API returns the two bags to inventory and keeps the cancelled order. |
+
+**Why confirmation matters.** Another rep can sell the same stock while a draft is open. The [order lifecycle service](backend/src/orders/order-lifecycle.service.ts) checks the quantity again and rejects a conflicting update. The [Playwright test](admin/e2e/orders.spec.ts) verifies the price and all three stock levels through the running application.
+
+Cancellation and deletion have different effects. Deleting a confirmed order leaves stock unchanged. Completed orders are locked.
 
 ## How the assistant works
 
@@ -80,7 +88,7 @@ cp .env.example .env
 Generate two independent values with `openssl rand -hex 32` and `openssl rand -hex 48`, then set them as `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. Compose explains which value is missing if either is blank. Then start the database, API and admin UI:
 
 ```sh
-docker compose up --build -d
+docker compose up --build --wait
 ```
 
 The services bind only to `127.0.0.1`: the UI is at [http://127.0.0.1:35898](http://127.0.0.1:35898), and the API health endpoint is at [http://127.0.0.1:35897/api/health](http://127.0.0.1:35897/api/health). The API applies migrations and seeds base roles and permissions when it starts. PostgreSQL is available only inside the Compose network.
@@ -95,6 +103,7 @@ docker compose exec -T \
   -e OWNER_FIRST_NAME=Owner \
   -e OWNER_LAST_NAME=Admin \
   api npm run create-owner
+printf 'Local password: %s\n' "$OWNER_PASSWORD"
 ```
 
 Load the deterministic fictional customers, products and order history:
@@ -123,6 +132,7 @@ Create an owner, load the demo data and start the apps:
 ```sh
 OWNER_PASSWORD=$(openssl rand -hex 24)
 OWNER_EMAIL=owner@example.com OWNER_PASSWORD="$OWNER_PASSWORD" npm run owner
+printf 'Local password: %s\n' "$OWNER_PASSWORD"
 npm run demo
 npm start
 ```
@@ -131,7 +141,7 @@ Open the UI at [http://127.0.0.1:35898](http://127.0.0.1:35898). The API explore
 
 ### End-to-end test
 
-Start the Compose stack and create an owner first, or start the direct local setup. Install Chromium once, then provide that owner's credentials:
+Use a disposable local database with the demo loaded and both apps running. The test creates a cancelled order. For a Compose-only installation, run `npm --prefix admin ci` on the host first. In a new terminal, set `OWNER_PASSWORD` to the password from setup.
 
 ```sh
 cd admin
@@ -140,7 +150,7 @@ cd ..
 E2E_OWNER_EMAIL=owner@example.com E2E_OWNER_PASSWORD="$OWNER_PASSWORD" npm run e2e
 ```
 
-The scenario signs in, creates a two-bag Espresso Roma order for Studio Alba, confirms it, checks the server-calculated `$36.00` total and verifies that stock drops by two. `npm run e2e` expects the API and UI to be running on the documented local ports.
+The scenario signs in, creates a two-bag Espresso Roma order for Studio Alba, confirms it, checks the server-calculated `$36.00` total and cancels it to verify that stock returns to its starting level. `npm run e2e` expects the API and UI to be running on the documented local ports.
 
 Run the backend unit tests at the repository root with `npm test`.
 
@@ -195,4 +205,6 @@ sequenceDiagram
 
 The local edition includes the staff application and its backend. The storefront, production infrastructure, private data and deployment workflows are outside this repository.
 
-P.S. Kaufbund is also my diploma project.
+## License
+
+Kaufbund CRM is a portfolio project and is not for sale. The original code is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use requires separate permission. Third-party dependencies retain their own licenses.

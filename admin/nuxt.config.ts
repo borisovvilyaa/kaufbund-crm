@@ -34,7 +34,7 @@ export default defineNuxtConfig({
       meta: [
         {
           name: 'description',
-          content: 'Store management admin for your CRM',
+          content: 'Kaufbund CRM for wholesale teams. Manage repeat orders, track stock and review sales by customer.',
         },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],

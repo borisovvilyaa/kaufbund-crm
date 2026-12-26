@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('creates and confirms a business order, then deducts stock', async ({ page }) => {
+test('tracks stock through draft, confirmation and cancellation', async ({ page }) => {
   const email = process.env.E2E_OWNER_EMAIL
   const password = process.env.E2E_OWNER_PASSWORD
   if (!email || !password) throw new Error('Set E2E_OWNER_EMAIL and E2E_OWNER_PASSWORD')
@@ -68,6 +68,7 @@ test('creates and confirms a business order, then deducts stock', async ({ page 
   await page.getByRole('button', { name: 'Create draft order' }).click()
   const createdOrder = await (await createdOrderResponse).json() as { id: string; totalAmount: string }
   expect(Number(createdOrder.totalAmount)).toBe(36)
+  expect(await readStock()).toBe(stockBefore)
 
   await page.goto(`/orders/${createdOrder.id}`)
   await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible()
@@ -82,4 +83,9 @@ test('creates and confirms a business order, then deducts stock', async ({ page 
   expect(confirmedOrder.status).toBe('CONFIRMED')
   expect(Number(confirmedOrder.totalAmount)).toBe(36)
   await expect.poll(readStock).toBe(stockBefore - 2)
+
+  await page.getByRole('button', { name: 'Cancel order', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(page.locator('[data-status="CANCELLED"]')).toBeVisible()
+  await expect.poll(readStock).toBe(stockBefore)
 })
