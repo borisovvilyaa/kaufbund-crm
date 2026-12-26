@@ -44,9 +44,9 @@ Cancellation and deletion have different effects. Deleting a confirmed order lea
 
 Can Studio Alba get 60 bags of Espresso Roma today? Kaufbund AI checks stock and prepares a **$1,080 order** for staff review. Once the rep confirms the order, **26 bags** remain available.
 
-[![Watch the Studio Alba demo from stock check to invoice](docs/screens/ai-order.png)](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@b24c395/docs/media/kaufbund-order.mp4)
+[![Watch the Studio Alba demo from stock check to invoice](docs/screens/ai-order.png)](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@0b5ab11/docs/media/kaufbund-order.mp4)
 
-[Watch the demo · 36 seconds · MP4](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@b24c395/docs/media/kaufbund-order.mp4) · Simulated chat and AI responses, with screens and an invoice from the local demo.
+[Watch the demo · 36 seconds · 60 fps · MP4](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@0b5ab11/docs/media/kaufbund-order.mp4) · Simulated chat and AI responses, with screens and an invoice from the local demo.
 
 <details>
 <summary><strong>Technical implementation</strong></summary>
