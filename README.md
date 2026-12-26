@@ -44,9 +44,9 @@ Cancellation and deletion have different effects. Deleting a confirmed order lea
 
 Studio Alba wants 60 bags of Espresso Roma. The assistant checks availability and prepares a **$1,080 order** for review. Staff approve the proposal to create a draft, then confirm the order. Confirmation takes available stock from **86 to 26 bags**.
 
-[![Watch the 36-second demo of the four tool calls and the Studio Alba order preview](docs/screens/ai-order.svg)](https://github.com/borisovvilyaa/kaufbund-crm/raw/refs/heads/main/docs/media/kaufbund-order.mp4)
+[![Watch the 36-second demo of the four tool calls and the Studio Alba order preview](docs/screens/ai-order.svg)](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@53c815f/docs/media/kaufbund-order.mp4)
 
-[Watch the demo · 36 seconds · MP4](https://github.com/borisovvilyaa/kaufbund-crm/raw/refs/heads/main/docs/media/kaufbund-order.mp4) · Scripted tool calls and local CRM screens with fictional data. No live model was used.
+[Watch the demo · 36 seconds · MP4](https://cdn.jsdelivr.net/gh/borisovvilyaa/kaufbund-crm@53c815f/docs/media/kaufbund-order.mp4) · Scripted tool calls and local CRM screens with fictional data. No live model was used.
 
 <details>
 <summary><strong>Technical implementation</strong></summary>
